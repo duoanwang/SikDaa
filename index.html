@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f6ef">
+<meta name="description" content="为普通话使用者设计的粤拼打字练习。从拼写规则到日常粤语口语。">
+<title>識打 SikDaa · 粤拼打字练习</title>
+<style>
+:root{color-scheme:light;--bg:#f3f6ef;--card:#fff;--ink:#14291e;--muted:#536359;--line:#dfe6dc;--forest:#14392a;--lime:#def67a;--green:#246244;--soft:#eef4e8;--danger:#963d32;--shadow:0 6px 20px #1d38220a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.55}
+button,input{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #6a9535;outline-offset:3px}
+.site-head{background:#fbfcf8;border-bottom:1px solid var(--line)}
+.bar,main,footer{max-width:1140px;margin:auto;padding-inline:28px}
+.bar{min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.brand{border:0;background:none;color:var(--ink);display:flex;align-items:center;gap:11px;padding:0;text-align:left}
+.brand-mark{display:grid;place-items:center;width:37px;height:37px;background:var(--forest);color:var(--lime);border-radius:10px;font-size:21px;font-weight:850}
+.brand-name{font-size:22px;font-weight:850;letter-spacing:-.06em}
+nav{display:flex;gap:5px}
+nav button{border:0;border-radius:8px;background:transparent;color:var(--muted);padding:8px 12px;font-size:14px}
+nav button[aria-current=page]{background:var(--soft);color:var(--forest);font-weight:750}
+main{padding-top:34px;min-height:calc(100vh - 146px)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2.2rem,4.7vw,4rem);line-height:1.12;letter-spacing:-.065em}
+h2{font-size:clamp(1.35rem,2.5vw,1.7rem);letter-spacing:-.04em}
+h3{font-size:1.12rem;letter-spacing:-.025em}
+.hero{position:relative;display:grid;grid-template-columns:1.45fr 1fr;align-items:center;gap:28px;overflow:hidden;isolation:isolate;background:var(--forest);color:#fff;border-radius:22px;padding:43px 46px;min-height:316px}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 84% 54%,#3a6442 0,transparent 51%),repeating-linear-gradient(90deg,transparent 0 39px,#ffffff0a 39px 40px),repeating-linear-gradient(0deg,transparent 0 39px,#ffffff0a 39px 40px)}
+.hero h1 span{color:var(--lime)}
+.hero p{color:#e0eadc;margin:17px 0 22px;max-width:29rem}
+.primary,.secondary{border:1px solid transparent;border-radius:9px;font-weight:750;padding:10px 18px;min-height:44px}
+.primary{background:var(--lime);color:var(--ink)}
+.primary:hover{background:#d0ed5c}
+.secondary{background:#fff;color:var(--forest);border-color:var(--line)}
+.secondary:hover{background:var(--soft)}
+.art{justify-self:center;display:grid;gap:12px;transform:rotate(-9deg);width:min(100%,285px);pointer-events:none}
+.art-screen,.art-keys span{border:1px solid #759771}
+.art-screen{display:flex;align-items:center;justify-content:space-between;border-radius:13px;background:#203f2b;box-shadow:0 5px #0d2117;padding:10px 16px;color:#e5f3d9}
+.art-screen strong{font-size:27px;letter-spacing:.12em}
+.art-screen span{font:700 15px ui-monospace,monospace;color:var(--lime)}
+.art-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.art-keys span{border-radius:9px;background:#31543a;color:#dbe9d0;box-shadow:0 5px #0d2117;display:grid;place-items:center;min-height:47px;font:700 19px ui-monospace,monospace}
+.art-keys span.lit{background:var(--lime);color:var(--ink);border-color:#edffac}
+.section-head{display:flex;gap:15px;justify-content:space-between;align-items:center;margin:29px 0 13px}
+.section-head p,.muted,.meta{color:var(--muted)}
+.meta{font-size:.86rem}
+.lesson-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.lesson{background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:11px;color:inherit;text-align:left}
+.lesson:hover{border-color:#779883;background:#fcfef9}
+.lesson-top,.lesson-foot,.panel-top,.actions{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lesson-code{font:700 14px ui-monospace,monospace;color:var(--green);background:var(--soft);padding:6px 9px;border-radius:7px}
+.lesson p{color:var(--muted);font-size:.91rem}
+.lesson-foot{border-top:1px solid var(--line);padding-top:10px;margin-top:auto;font-size:.86rem}
+.lesson-foot strong{color:var(--green)}
+footer{padding-block:23px;color:var(--muted);font-size:.84rem}
+.back{color:var(--green);background:transparent;border:0;padding:4px 0;margin-bottom:14px;font-weight:700}
+.workspace{max-width:740px;margin:0 auto}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:clamp(19px,4vw,34px);box-shadow:var(--shadow)}
+.panel-top{border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:20px}
+.panel-top h2{font-size:1.25rem}
+.track{height:7px;background:var(--soft);border-radius:8px;overflow:hidden;margin:0 0 24px}
+.track span{display:block;height:100%;background:#668b32;border-radius:8px}
+.rule{background:var(--soft);border-radius:12px;padding:16px 18px;margin-top:15px}
+.rules{display:grid;gap:12px;margin-block:18px 23px}
+.rules-title{margin-top:22px}
+.rule h3 + p{margin-top:5px}
+.examples{display:grid;gap:6px;margin:10px 0 0}
+.example{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.example dt{font-weight:750;min-width:4.5em}
+.example dd{margin:0}
+.rule-review{border-top:1px solid var(--line);margin-top:13px;padding-top:10px}
+.rule-review summary{color:var(--green);cursor:pointer;font-size:.9rem}
+.rule-review .rules{margin-bottom:0}
+code,kbd{font-family:ui-monospace,monospace}
+.example code{color:var(--green);font-weight:750}
+.prompt{background:#f5f8f1;border:1px solid var(--line);padding:18px;border-radius:12px;margin-bottom:20px}
+.prompt h3{font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.25;margin-top:4px;overflow-wrap:anywhere}
+.choices{display:grid;gap:9px;margin-top:10px}
+.choices button{text-align:left}
+.choices button.wrong{border-color:#b76860;color:var(--danger);background:#fff4f1}
+label{display:block;font-weight:750;margin-bottom:6px}
+input{display:block;width:100%;border:1px solid #86998a;border-radius:9px;padding:12px;color:var(--ink);background:#fff;font-family:ui-monospace,monospace;font-size:1.1rem}
+input[readonly]{background:var(--soft)}
+form .actions{margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
+.feedback{min-height:1.6em;margin:11px 0 0;color:var(--danger)}
+.feedback.good{color:var(--green)}
+.hint{margin-top:10px;background:var(--soft);padding:10px 13px;border-radius:8px}
+.summary{display:grid;gap:14px}
+.review-list{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+.review-list li{background:var(--soft);border-radius:9px;padding:9px 12px}
+.review-list code{color:var(--green)}
+[hidden]{display:none!important}
+@media(max-width:760px){.bar,main,footer{padding-inline:17px}.hero{padding:30px;min-height:260px}.lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:510px){main{padding-top:18px}.bar{min-height:62px;gap:6px}.brand-name{font-size:19px}.brand{gap:7px}.brand-mark{width:30px;height:30px;font-size:17px}nav{gap:0}nav button{padding:7px 8px}.hero{grid-template-columns:1fr;padding:23px;gap:22px}.hero p{margin-block:12px 16px}.art{width:min(78%,250px);margin-bottom:13px;transform:rotate(-5deg)}.art-keys span{min-height:33px}.art-screen strong{font-size:20px}.lesson-grid{grid-template-columns:1fr}.section-head{margin-top:24px}}
+</style>
+</head>
+<body>
+<header class="site-head"><div class="bar">
+<button type="button" class="brand" data-go="home" aria-label="SikDaa 课程首页"><span class="brand-mark" aria-hidden="true">識</span><span class="brand-name">SikDaa</span></button>
+<nav aria-label="主导航"><button type="button" data-go="home" aria-current="page">课程</button><button type="button" data-go="review" id="review-nav">复习</button></nav>
+</div></header>
+<main id="app" tabindex="-1"></main>
+<footer>識打 SikDaa · 粤语例句采用繁体字</footer>
+
+<script>
+"use strict";
+
+const drill = (id, text, answer, meaning, tip) => ({ id, text, answer, meaning, tip });
+const convert = (id, meaning, text, answer, choices, tip, alternates = []) =>
+  ({ id, text, answer, meaning, choices, tip, alternates });
+
+const lessons = [
+  {
+    id: "aa", label: "aa / a", title: "什么时候打两个 a？", description: "先看 aa 怎么拼，再练只有一个 a 的字。",
+    rules: [
+      {
+        title: "aa 可以直接收尾",
+        body: "「打」的韵母是 aa，所以先打 d，再连打两个 a。读起来是一个音节，键盘上要打两个 a。",
+        examples: [["打", "d + aa = daa"], ["沙", "s + aa = saa"]]
+      },
+      {
+        title: "后面有字母，也要分清 aa 和 a",
+        body: "遇到韵尾，一样要留意前面有几个 a。比如「拍」和「黑」都以 k 收尾，但「拍」有两个 a，「黑」只有一个。",
+        examples: [["拍", "p + aa + k = paak"], ["黑", "h + a + k = hak"]]
+      }
+    ],
+    items: [
+      drill("tea", "茶", "caa", "喝茶的「茶」", "留意韵母跟「打」一样。"),
+      drill("1", "白", "baak", "白色的「白」", "想想「拍」里 k 前面有几个 a。"),
+      drill("2", "一", "jat", "数字一", "这个字跟「黑」一样，只打一个 a。最后以 t 收尾。"),
+      drill("faan", "返", "faan", "粤语里「返學」就是「上学」", "这个字有两个 a，记得把 n 也打上。")
+    ]
+  },
+  {
+    id: "ng", label: "ng / j", title: "认清 ng 和 j 的用法", description: "练习 ng 开头的字，再看看粤拼的 j 怎么用。",
+    rules: [
+      {
+        title: "ng 可以出现在字头",
+        body: "普通话拼音里，ng 出现在韵母末尾，比如「帮」的 bang。粤拼里，ng 也能放在开头，有时甚至能自己成一个音节，就像「唔」只用一个 m。",
+        examples: [["牙", "ng + aa = ngaa"], ["唔", "m"]]
+      },
+      {
+        title: "粤拼的 j 听起来像普通话拼音的 y",
+        body: "别把粤拼的 j 当成普通话「鸡」的 j。粤语「也」开头的音更像普通话「也」的 y，写粤拼时用 j。",
+        examples: [["也", "j + aa = jaa"], ["以", "j + i = ji"]]
+      }
+    ],
+    items: [
+      drill("0", "我", "ngo", "「我」和「你」的「我」", "先想「牙」的开头，再想「我」的韵母。"),
+      drill("1", "五", "ng", "数字五", "用「牙」开头的那个鼻音就够了，后面不用补元音。"),
+      drill("2", "有", "jau", "「有没有」的「有」", "开头听起来像普通话拼音的 y。换成粤拼时，该打哪个字母？"),
+      drill("3", "我有", "ngo jau", "比如「我有时间」", "分成两个字来拼。一个字用鼻音开头，另一个用上刚学的 j。")
+    ]
+  },
+  {
+    id: "ends", label: "-p / -t / -k", title: "别漏掉最后一个字母", description: "认识粤拼的 p、t、k 韵尾。",
+    rules: [
+      {
+        title: "听着像突然收住，拼写时要带上韵尾",
+        body: "粤语有些字会用 p、t 或 k 收尾。普通话拼音里没有这三种韵尾，打粤拼时容易漏掉。",
+        examples: [["入", "j + a + p = jap"], ["出", "c + eo + t = ceot"], ["屋", "u + k = uk"]]
+      }
+    ],
+    items: [
+      drill("0", "十", "sap", "数字十", "「十」跟「入」用同一个韵尾。"),
+      drill("1", "八", "baat", "数字八", "跟「出」一样以 t 收尾。前面是一个 a 还是两个？"),
+      drill("2", "食", "sik", "普通话的「吃」", "想想「屋」是用哪个字母收尾的。"),
+      drill("3", "食飯", "sik faan", "吃饭", "这两个字的韵尾不一样。「食」以 k 收尾，「飯」以 n 收尾。")
+    ]
+  },
+  {
+    id: "daily", label: "日常用词", title: "把常用词换成粤语", description: "学会粤语里的否定和指代，再把它们打出来。",
+    rules: [
+      {
+        title: "「不」常用「唔」，「没有」用「冇」",
+        body: "「不去」是「唔去」。「唔」常放在动词前面，粤拼只打一个 m。说「没有」时用「冇」，比如「没时间」可以说「冇時間」。",
+        examples: [["唔去", "m heoi"], ["冇時間", "mou si gaan"]]
+      },
+      {
+        title: "说「这……」时，可以用「呢」",
+        body: "指离自己近的东西，用「呢」。说「这本书」，把「这」换成「呢」，后面照样带上量词。",
+        examples: [["呢本書", "ni bun syu"], ["嗰本書", "go bun syu"]]
+      },
+      {
+        title: "分清「係」和「喺」",
+        body: "「係」相当于「是」，「喺」相当于「在」。两字的声调不同，但这套练习只打字母，所以都输入 hai。",
+        examples: [["係我", "hai ngo"], ["喺屋企", "hai uk kei"]]
+      }
+    ],
+    items: [
+      convert("0", "不是", "唔係", "m hai", ["唔係", "未係", "唔使"], "先打表示「不」的字。它自己就是一个音节。"),
+      convert("mou-money", "没钱", "冇錢", "mou cin", ["有錢", "冇錢", "借錢"], "先想「没」用哪个粤语字。「錢」的韵尾是 n。"),
+      convert("2", "这个", "呢個", "ni go", ["嗰個", "邊個", "呢個"], "想想「呢本書」的第一个字怎么打。", ["nei go"]),
+      convert("3", "我不知道", "我唔知", "ngo m zi", ["我唔想", "我唔知", "我唔記得"], "按「我 / 不 / 知道」拆开来拼。「不」对应的那个字只打一个字母。")
+    ]
+  },
+  {
+    id: "chat", label: "聊天短句", title: "打几句聊天常用的话", description: "练习问地点、道谢，还有怎么问「吃饭了吗」。",
+    rules: [
+      {
+        title: "问地点，用「邊度」",
+        body: "粤语里「哪里」常说「邊度」。「喺」表示「在」。把它们放在一起，「喺邊度」就是「在哪里」。",
+        examples: [["邊度等？", "bin dou dang"], ["我喺樓下。", "ngo hai lau haa"]]
+      },
+      {
+        title: "「唔該」和「多謝」都能道谢",
+        body: "别人顺手帮你一下，比如扶门、递东西，通常说「唔該」。收到礼物或被人夸赞，常说「多謝」。",
+        examples: [["唔該晒", "m goi saai"], ["好多謝你", "hou do ze nei"]]
+      },
+      {
+        title: "问「做了没」，可以把「未」放在句尾",
+        body: "「咗」可以接在动词后面，表示动作已经发生。想问对方做过没有，就在句尾加「未」。",
+        examples: [["你睇咗未？", "nei tai zo mei"]]
+      }
+    ],
+    items: [
+      convert("0", "你在哪儿？", "你喺邊度？", "nei hai bin dou", ["你去邊度？", "你喺邊度？", "你住邊度？"], "先拆成「你 / 在 / 哪里」三部分。「哪里」在粤语里要打两个音节。"),
+      convert("1", "谢谢！（别人帮你扶住门）", "唔該", "m goi", ["唔使", "唔該", "唔緊要"], "第一个字用一个鼻音就能拼出来，不用加元音。"),
+      convert("2", "谢谢！（收到礼物）", "多謝", "do ze", ["多謝", "好耐冇見", "唔使客氣"], "「謝」在粤拼里以 z 开头。"),
+      convert("3", "你吃饭了吗？", "你食咗飯未？", "nei sik zo faan mei", ["你食咗飯未？", "你想食乜嘢？", "你去邊度食飯？"], "句尾用「未」。再检查一下，「咗」有没有放在「食」后面？")
+    ]
+  }
+];
+
+const storageKey = "sikdaa-progress-v1";
+const allItems = new Map(lessons.flatMap(lesson =>
+  lesson.items.map(item => [lesson.id + ":" + item.id, item])
+));
+const app = document.querySelector("#app");
+let progress = readProgress();
+let session;
+
+function readProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    return {
+      completed: Array.isArray(saved?.completed) ?
+        [...new Set(saved.completed.filter(id => lessons.some(lesson => lesson.id === id)))] : [],
+      review: Array.isArray(saved?.review) ?
+        [...new Set(saved.review.filter(id => allItems.has(id)))] : []
+    };
+  } catch {
+    return { completed: [], review: [] };
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(progress));
+  } catch {
+    // The current tab can still continue if browser storage is unavailable.
+  }
+  updateNav();
+}
+
+function updateNav(view) {
+  if (view) {
+    for (const button of document.querySelectorAll("nav [data-go]")) {
+      if (button.dataset.go === view) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+  }
+  document.querySelector("#review-nav").textContent =
+    progress.review.length ? "复习 · " + progress.review.length : "复习";
+}
+
+function show(markup, focus = "#app") {
+  app.innerHTML = markup;
+  document.querySelector(focus)?.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function home() {
+  session = undefined;
+  updateNav("home");
+  const next = lessons.find(lesson => !progress.completed.includes(lesson.id));
+  const action = next
+    ? '<button class="primary" type="button" data-lesson="' + next.id + '">' +
+      (progress.completed.length ? "继续学习" : "开始学习") + '</button>'
+    : '<button class="primary" type="button" data-go="review">去复习</button>';
+  show(`
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">學粵拼，<br><span>識打廣東話。</span></h1>
+        <p>从熟悉的普通话入手，学粤拼，打出地道的粤语口语。练习时只打字母，声调数字可以省略。</p>
+        ${action}
+      </div>
+      <div class="art" aria-hidden="true">
+        <div class="art-screen"><strong>識打</strong><span>sik daa</span></div>
+        <div class="art-keys"><span class="lit">S</span><span>I</span><span>K</span><span>J</span>
+        <span class="lit">D</span><span class="lit">A</span><span>N</span><span>G</span></div>
+      </div>
+    </section>
+    <section aria-labelledby="lesson-title">
+      <div class="section-head"><h2 id="lesson-title">课程</h2><p class="meta">已完成 ${progress.completed.length} / ${lessons.length} 课</p></div>
+      <div class="lesson-grid">${lessons.map(lesson => `
+        <button type="button" class="lesson" data-lesson="${lesson.id}">
+          <div class="lesson-top"><span class="lesson-code">${lesson.label}</span></div>
+          <h3>${lesson.title}</h3><p>${lesson.description}</p>
+          <div class="lesson-foot"><span>${lesson.items.length} 道练习</span><strong>${progress.completed.includes(lesson.id) ? "已完成 · 重练" : "开始"}</strong></div>
+        </button>`).join("")}</div>
+    </section>`);
+}
+
+function renderRules(lesson) {
+  return `<div class="rules">${lesson.rules.map(({ title, body, examples }) => `
+    <article class="rule">
+      <h3>${title}</h3><p>${body}</p>
+      <dl class="examples">${examples.map(([text, spelling]) => `
+        <div class="example"><dt lang="yue-Hant">${text}</dt><dd><code>${spelling}</code></dd></div>`
+      ).join("")}</dl>
+    </article>`).join("")}</div>`;
+}
+
+function intro(lesson) {
+  updateNav("home");
+  show(`<section class="workspace">
+    <button class="back" type="button" data-go="home">返回课程</button>
+    <div class="panel">
+      <div class="panel-top"><h2>${lesson.title}</h2><span class="lesson-code">${lesson.label}</span></div>
+      <p>${lesson.description}</p>
+      <h3 class="rules-title">先学规则</h3>
+      ${renderRules(lesson)}
+      <button class="primary" type="button" data-start="${lesson.id}">开始练习</button>
+    </div></section>`);
+}
+
+function start(lesson) {
+  session = {
+    lesson,
+    ids: lesson ? lesson.items.map(item => lesson.id + ":" + item.id) : [...progress.review],
+    index: 0,
+    cleanCount: 0
+  };
+  nextItem();
+}
+
+function nextItem() {
+  session.itemId = session.ids[session.index];
+  session.item = allItems.get(session.itemId);
+  session.needsReview = false;
+  session.solved = false;
+  exercise(Boolean(session.item.choices));
+}
+
+function exercise(choose) {
+  const { item, lesson, index, ids } = session;
+  const title = lesson?.title ?? "错题复习";
+  const returning = lesson ? "home" : "review";
+  show(`<section class="workspace">
+    <button class="back" type="button" data-go="${returning}">${lesson ? "返回课程" : "返回复习"}</button>
+    <div class="panel">
+      <div class="panel-top"><h2>${title}</h2><span class="meta">第 ${index + 1} / ${ids.length} 题</span></div>
+      <div class="track" role="progressbar" aria-label="已完成题数" aria-valuemin="0" aria-valuemax="${ids.length}" aria-valuenow="${index}"><span style="width:${index / ids.length * 100}%"></span></div>
+      <div class="prompt">
+        <p class="meta">${choose ? "普通话" : item.choices ? "粤语口语" : "粤语"}</p>
+        <h3 lang="${choose ? "zh-Hans" : "yue-Hant"}">${choose ? item.meaning : item.text}</h3>
+        ${choose ? "" : '<p class="muted">' + item.meaning + '</p>'}
+      </div>
+      ${choose ? `<p>这句话用粤语口语怎么说？</p><div class="choices">${item.choices.map((choice, i) =>
+        '<button class="secondary" type="button" data-choice="' + i + '" lang="yue-Hant">' + choice + '</button>').join("")}</div>`
+        : `<form id="typing-form" novalidate>
+          <label for="answer">输入粤拼</label>
+          <input id="answer" name="answer" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入字母" aria-describedby="input-help feedback">
+          <p id="input-help" class="meta">只打字母就行。音节之间可以留空格，也可以连着打。</p>
+          <div id="hint-text" class="hint" hidden></div>
+          <div class="actions"><button type="button" class="secondary" id="hint-button" aria-expanded="false" aria-controls="hint-text">提示</button>
+          <button type="submit" class="primary" id="submit-answer">检查答案</button></div>
+        </form>`}
+      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+      ${lesson ? `<details class="rule-review">
+        <summary>回看本课规则</summary>
+        ${renderRules(lesson)}
+      </details>` : ""}
+    </div></section>`, choose ? "#app" : "#answer");
+}
+
+function requireReview() {
+  session.needsReview = true;
+  if (!progress.review.includes(session.itemId)) {
+    progress.review.push(session.itemId);
+    saveProgress();
+  }
+}
+
+function compact(value) {
+  return value.trim().toLowerCase().replace(/\s+/g, "");
+}
+
+function feedback(message, good = false) {
+  const output = document.querySelector("#feedback");
+  output.textContent = message;
+  output.classList.toggle("good", good);
+}
+
+function checkAnswer() {
+  if (session.solved) {
+    session.index++;
+    if (session.index < session.ids.length) nextItem();
+    else finish();
+    return;
+  }
+
+  const input = document.querySelector("#answer");
+  const answer = compact(input.value);
+  if (!answer || !/^[a-z]+$/.test(answer)) {
+    feedback("请输入英文字母。音节之间可以加空格。");
+    input.focus();
+    return;
+  }
+  const accepted = [session.item.answer, ...(session.item.alternates ?? [])];
+  if (!accepted.some(candidate => compact(candidate) === answer)) {
+    requireReview();
+    feedback("拼写还不对。可以看看提示，再试一次。");
+    input.focus();
+    return;
+  }
+
+  session.solved = true;
+  if (!session.needsReview) session.cleanCount++;
+  if (!session.lesson && !session.needsReview) {
+    progress.review = progress.review.filter(id => id !== session.itemId);
+    saveProgress();
+  }
+  input.readOnly = true;
+  document.querySelector("#hint-button").disabled = true;
+  const submit = document.querySelector("#submit-answer");
+  submit.textContent = session.index === session.ids.length - 1 ? "查看结果" : "下一题";
+  submit.focus();
+  feedback("打对了！" + session.item.text + " · " + accepted.find(candidate => compact(candidate) === answer), true);
+}
+
+function revealHint() {
+  const hint = document.querySelector("#hint-text");
+  const button = document.querySelector("#hint-button");
+  if (hint.hidden) {
+    requireReview();
+    hint.textContent = session.item.tip;
+    hint.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    button.textContent = "收起提示";
+  }
+}
+
+function finish() {
+  const { lesson, ids, cleanCount } = session;
+  if (lesson && !progress.completed.includes(lesson.id)) {
+    progress.completed.push(lesson.id);
+    saveProgress();
+  }
+  const next = lesson && lessons[lessons.indexOf(lesson) + 1];
+  show(`<section class="workspace"><div class="panel summary">
+    <h2>${lesson ? "本课完成！" : "复习完成！"}</h2>
+    <p>完成 ${ids.length} 题，其中 ${cleanCount} 题一次答对且没有用提示。</p>
+    <p class="muted">${progress.review.length ? "还有 " + progress.review.length + " 题待复习。" : "目前没有待复习的题目。"}</p>
+    <div class="actions">
+      <button class="secondary" type="button" data-go="home">返回课程</button>
+      ${next ? '<button class="primary" type="button" data-lesson="' + next.id + '">下一课</button>'
+        : progress.review.length ? '<button class="primary" type="button" data-go="review">去复习</button>' : ""}
+    </div></div></section>`);
+}
+
+function review() {
+  session = undefined;
+  updateNav("review");
+  show(`<section class="workspace"><div class="panel summary">
+    <h2>错题复习</h2>
+    ${progress.review.length ? `
+      <p>答错或看过提示的题会收在这里。下次自己一次答对，就可以把它从列表里划掉。</p>
+      <ul class="review-list">${progress.review.map(id => {
+        const item = allItems.get(id);
+        return "<li>" + (item.choices ? item.meaning : item.text + " · " + item.meaning) + "</li>";
+      }).join("")}</ul>
+      <div><button class="primary" type="button" data-start="review">复习 ${progress.review.length} 题</button></div>`
+      : `<p>目前没有待复习的题目。</p><div><button class="primary" type="button" data-go="home">查看课程</button></div>`}
+  </div></section>`);
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.dataset.go === "home") home();
+  if (button.dataset.go === "review") review();
+  if (button.dataset.lesson) intro(lessons.find(lesson => lesson.id === button.dataset.lesson));
+  if (button.dataset.start) start(lessons.find(lesson => lesson.id === button.dataset.start));
+  if (button.dataset.choice !== undefined) {
+    if (session.item.choices[Number(button.dataset.choice)] === session.item.text) {
+      exercise(false);
+    } else {
+      requireReview();
+      button.classList.add("wrong");
+      button.disabled = true;
+      feedback("这个选项的意思不一样。再想想粤语会怎么说。");
+      document.querySelector(".choices button:not(:disabled)")?.focus();
+    }
+  }
+  if (button.id === "hint-button") {
+    const hint = document.querySelector("#hint-text");
+    if (hint.hidden) revealHint();
+    else {
+      hint.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      button.textContent = "提示";
+    }
+  }
+});
+
+app.addEventListener("toggle", event => {
+  if (event.target.matches(".rule-review") && event.target.open && !session.solved) {
+    requireReview();
+  }
+}, true);
+
+app.addEventListener("submit", event => {
+  if (event.target.id !== "typing-form") return;
+  event.preventDefault();
+  checkAnswer();
+});
+
+home();
+</script>
+</body>
+</html>

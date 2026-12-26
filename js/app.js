@@ -2,6 +2,7 @@
 
 const lessons = lessonGroups.flatMap(group => group.lessons);
 const storageKey = "sikdaa-progress-v1";
+const wrongAttemptsForAnswer = 3;
 const allItems = new Map(lessons.flatMap(lesson =>
   lesson.items.map(item => [lesson.id + ":" + item.id, item])
 ));
@@ -132,6 +133,9 @@ function nextItem() {
   session.item = allItems.get(session.itemId);
   session.needsReview = false;
   session.solved = false;
+  session.hintUsed = false;
+  session.wrongAttempts = 0;
+  session.answerRevealed = false;
   exercise(Boolean(session.item.choices));
 }
 
@@ -165,7 +169,12 @@ function exercise(choose) {
             ? "可以分段打。空格和标点可省略，按 Enter 检查答案。"
             : "只打字母就行。音节之间可以留空格，也可以连着打。"}</p>
           <div id="hint-text" class="hint" hidden></div>
+          <div id="answer-guide" class="hint" hidden>
+            <p>照着下面的粤拼打对一遍，就可以继续。</p>
+            <code id="shown-answer"></code>
+          </div>
           <div class="actions"><button type="button" class="secondary" id="hint-button" aria-expanded="false" aria-controls="hint-text">提示</button>
+          <button type="button" class="secondary" id="reveal-answer" aria-controls="answer-guide" hidden>查看答案</button>
           <button type="button" class="secondary" id="lesson-results" hidden>查看本课结果</button>
           <button type="submit" class="primary" id="submit-answer">检查答案</button></div>
         </form>`}
@@ -264,11 +273,20 @@ function checkAnswer() {
     input.focus();
     return;
   }
-  const accepted = [session.item.answer, ...(session.item.alternates ?? [])];
+  const accepted = session.answerRevealed
+    ? [session.item.answer]
+    : [session.item.answer, ...(session.item.alternates ?? [])];
   const match = accepted.find(candidate => compact(candidate) === answer);
   if (!match) {
     requireReview();
-    feedback("拼写还不对。可以看看提示，再试一次。");
+    if (session.answerRevealed) {
+      feedback("还没打对。请对照上面的答案再试一次。");
+    } else {
+      session.wrongAttempts++;
+      const canReveal = canRevealAnswer();
+      document.querySelector("#reveal-answer").hidden = !canReveal;
+      feedback(canReveal ? "可以再试一次，也可以查看答案。" : "拼写还不对。可以看看提示，再试一次。");
+    }
     input.focus();
     return;
   }
@@ -281,6 +299,7 @@ function checkAnswer() {
   }
   input.readOnly = true;
   document.querySelector("#hint-button").disabled = true;
+  document.querySelector("#reveal-answer").hidden = true;
   const submit = document.querySelector("#submit-answer");
   const last = session.index === session.ids.length - 1;
   const next = last && followingLesson(session.lesson);
@@ -299,11 +318,35 @@ function revealHint() {
   const button = document.querySelector("#hint-button");
   if (hint.hidden) {
     requireReview();
+    session.hintUsed = true;
     hint.textContent = session.item.tip;
     hint.hidden = false;
     button.setAttribute("aria-expanded", "true");
     button.textContent = "收起提示";
+    if (canRevealAnswer()) {
+      document.querySelector("#reveal-answer").hidden = false;
+      feedback("可以再试一次，也可以查看答案。");
+    }
   }
+}
+
+function canRevealAnswer() {
+  return session.hintUsed && session.wrongAttempts >= wrongAttemptsForAnswer
+    && !session.solved && !session.answerRevealed;
+}
+
+function revealAnswer() {
+  if (!canRevealAnswer()) return;
+  session.answerRevealed = true;
+  document.querySelector("#reveal-answer").hidden = true;
+  document.querySelector("#shown-answer").textContent = session.item.answer;
+  document.querySelector("#answer-guide").hidden = false;
+  const input = document.querySelector("#answer");
+  input.value = "";
+  input.setAttribute("aria-describedby", "answer-guide feedback");
+  document.querySelector("#submit-answer").textContent = "检查重打";
+  input.focus();
+  feedback("请亲手把答案打一遍。");
 }
 
 function followingLesson(lesson) {
@@ -360,6 +403,7 @@ document.addEventListener("click", event => {
   }
   if (button.id === "play-pronunciation") playPronunciation(session.item.text);
   if (button.id === "lesson-results") finish();
+  if (button.id === "reveal-answer") revealAnswer();
   if (button.id === "hint-button") {
     const hint = document.querySelector("#hint-text");
     if (hint.hidden) revealHint();
@@ -381,6 +425,22 @@ app.addEventListener("keydown", event => {
   if (!event.target.matches("textarea#answer") || event.key !== "Enter" || event.shiftKey || event.isComposing) return;
   event.preventDefault();
   event.target.form.requestSubmit();
+});
+
+function blockAnswerTransfer(event) {
+  if (event.target.id !== "answer" || !session?.answerRevealed || session.solved) return;
+  event.preventDefault();
+  feedback("请对照答案亲手打一遍。");
+}
+
+for (const type of ["paste", "drop"]) {
+  app.addEventListener(type, blockAnswerTransfer);
+}
+
+app.addEventListener("beforeinput", event => {
+  if (event.inputType === "insertFromPaste" || event.inputType === "insertFromDrop") {
+    blockAnswerTransfer(event);
+  }
 });
 
 app.addEventListener("submit", event => {

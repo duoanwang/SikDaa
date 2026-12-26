@@ -8,6 +8,8 @@ const allItems = new Map(lessons.flatMap(lesson =>
 const app = document.querySelector("#app");
 let progress = readProgress();
 let session;
+let activePronunciation;
+window.speechSynthesis?.getVoices();
 
 function readProgress() {
   try {
@@ -44,6 +46,7 @@ function updateNav(view) {
 }
 
 function show(markup, focus = "#app") {
+  stopPronunciation();
   app.innerHTML = markup;
   document.querySelector(focus)?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -145,8 +148,12 @@ function exercise(choose) {
       ${item.context ? `<p class="scene-context"><strong>场景</strong> ${item.context}</p>` : ""}
       <div class="prompt${item.context ? " prompt-scene" : ""}">
         <p class="meta">${choose ? "普通话" : item.choices ? "粤语口语" : "粤语"}</p>
-        <h3 lang="${choose ? "zh-Hans" : "yue-Hant"}">${choose ? item.meaning : item.text}</h3>
+        <div class="prompt-heading">
+          <h3 lang="${choose ? "zh-Hans" : "yue-Hant"}">${choose ? item.meaning : item.text}</h3>
+          ${choose ? "" : `<button class="secondary pronunciation" type="button" id="play-pronunciation">听粤语发音</button>`}
+        </div>
         ${choose ? "" : '<p class="muted">' + item.meaning + '</p>'}
+        ${choose ? "" : '<p class="meta pronunciation-status" id="pronunciation-status" role="status"></p>'}
         ${item.source ? `<a class="excerpt-source" href="${item.source}" target="_blank" rel="noopener noreferrer">查看文字出处</a>` : ""}
       </div>
       ${choose ? `<p>这句话用粤语口语怎么说？</p><div class="choices">${item.choices.map((choice, i) =>
@@ -168,6 +175,54 @@ function exercise(choose) {
         ${renderRules(lesson)}
       </details>` : ""}
     </div></section>`, choose ? "#app" : "#answer");
+}
+
+function cantoneseVoice(voices) {
+  const cantonese = voices.filter(voice => {
+    const locale = voice.lang.replaceAll("_", "-").toLowerCase();
+    if (/mandarin|普通话|普通話|国语|國語/i.test(voice.name)) return false;
+    return /^(?:zh-)?yue(?:-|$)|^zh(?:-hant)?-hk(?:-|$)/.test(locale)
+      || /cantonese|粤语|粵語|广东话|廣東話/i.test(voice.name);
+  });
+  return cantonese.find(voice => voice.localService) ?? cantonese[0];
+}
+
+function playPronunciation(text) {
+  const status = document.querySelector("#pronunciation-status");
+  const synthesis = window.speechSynthesis;
+  if (!synthesis || !window.SpeechSynthesisUtterance) {
+    status.textContent = "当前浏览器不支持语音播放。";
+    return;
+  }
+
+  const voice = cantoneseVoice(synthesis.getVoices());
+  if (!voice) {
+    status.textContent = "暂时找不到粤语语音。可在系统的朗读语音设置中添加粤语，再刷新页面。";
+    return;
+  }
+
+  stopPronunciation();
+  const utterance = new window.SpeechSynthesisUtterance(text);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = 0.9;
+  activePronunciation = utterance;
+  status.textContent = "正在播放粤语发音…";
+  utterance.onend = () => finishPronunciation(utterance, status, "");
+  utterance.onerror = () => finishPronunciation(utterance, status, "粤语发音暂时无法播放，请重试。");
+  synthesis.speak(utterance);
+}
+
+function finishPronunciation(utterance, status, message) {
+  if (activePronunciation !== utterance) return;
+  activePronunciation = undefined;
+  status.textContent = message;
+}
+
+function stopPronunciation() {
+  if (!activePronunciation) return;
+  activePronunciation = undefined;
+  window.speechSynthesis.cancel();
 }
 
 function requireReview() {
@@ -303,6 +358,7 @@ document.addEventListener("click", event => {
       document.querySelector(".choices button:not(:disabled)")?.focus();
     }
   }
+  if (button.id === "play-pronunciation") playPronunciation(session.item.text);
   if (button.id === "lesson-results") finish();
   if (button.id === "hint-button") {
     const hint = document.querySelector("#hint-text");

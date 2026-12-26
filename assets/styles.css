@@ -94,3 +94,7 @@ form .actions{margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
 .source-note{color:var(--muted);margin:0 0 12px;font-size:.9rem}
 .source-note a,.excerpt-source{color:var(--green);text-underline-offset:.18em}
 .excerpt-source{display:inline-block;margin-top:7px;font-size:.86rem}
+.prompt-heading{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:4px}
+.prompt-heading h3{flex:1 1 12rem}
+.pronunciation{font-size:.9rem}
+.pronunciation-status:not(:empty){margin-top:8px}

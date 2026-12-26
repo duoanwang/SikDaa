@@ -1,0 +1,319 @@
+"use strict";
+
+const lessons = lessonGroups.flatMap(group => group.lessons);
+const storageKey = "sikdaa-progress-v1";
+const allItems = new Map(lessons.flatMap(lesson =>
+  lesson.items.map(item => [lesson.id + ":" + item.id, item])
+));
+const app = document.querySelector("#app");
+let progress = readProgress();
+let session;
+
+function readProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    return {
+      completed: Array.isArray(saved?.completed) ?
+        [...new Set(saved.completed.filter(id => lessons.some(lesson => lesson.id === id)))] : [],
+      review: Array.isArray(saved?.review) ?
+        [...new Set(saved.review.filter(id => allItems.has(id)))] : []
+    };
+  } catch {
+    return { completed: [], review: [] };
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(progress));
+  } catch {
+    // The current tab can still continue if browser storage is unavailable.
+  }
+  updateNav();
+}
+
+function updateNav(view) {
+  if (view) {
+    for (const button of document.querySelectorAll("nav [data-go]")) {
+      if (button.dataset.go === view) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+  }
+  document.querySelector("#review-nav").textContent =
+    progress.review.length ? "复习 · " + progress.review.length : "复习";
+}
+
+function show(markup, focus = "#app") {
+  app.innerHTML = markup;
+  document.querySelector(focus)?.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function home() {
+  session = undefined;
+  updateNav("home");
+  const next = lessons.find(lesson => !progress.completed.includes(lesson.id));
+  const action = next
+    ? '<button class="primary" type="button" data-lesson="' + next.id + '">' +
+      (progress.completed.length ? "继续学习" : "开始学习") + '</button>'
+    : '<button class="primary" type="button" data-go="review">去复习</button>';
+  show(`
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">學粵拼，<br><span>識打廣東話。</span></h1>
+        <p>从熟悉的普通话入手，学粤拼，打出地道的粤语口语。练习时只打字母，声调数字可以省略。</p>
+        ${action}
+      </div>
+      <div class="art" aria-hidden="true">
+        <div class="art-screen"><strong>識打</strong><span>sik daa</span></div>
+        <div class="art-keys"><span class="lit">S</span><span>I</span><span>K</span><span>J</span>
+        <span class="lit">D</span><span class="lit">A</span><span>N</span><span>G</span></div>
+      </div>
+    </section>
+    ${lessonGroups.map(renderGroup).join("")}`);
+}
+
+function renderGroup(group) {
+  const completed = group.lessons.filter(lesson => progress.completed.includes(lesson.id)).length;
+  return `<section aria-labelledby="${group.id}-title">
+      <div class="section-head">
+        <h2 id="${group.id}-title">${group.title}</h2>
+        <p class="meta">已完成 ${completed} / ${group.lessons.length} 课</p>
+      </div>
+      <div class="lesson-grid">${group.lessons.map(lesson => `
+        <button type="button" class="lesson" data-lesson="${lesson.id}">
+          <div class="lesson-top"><span class="lesson-code">${lesson.label}</span></div>
+          <h3>${lesson.title}</h3><p>${lesson.description}</p>
+          <div class="lesson-foot"><span>${lesson.items.length} 道练习</span><strong>${progress.completed.includes(lesson.id) ? "已完成 · 重练" : "开始"}</strong></div>
+        </button>`).join("")}</div>
+    </section>`;
+}
+
+function renderRules(lesson) {
+  return `<div class="rules">${lesson.rules.map(({ title, body, examples }) => `
+    <article class="rule">
+      <h3>${title}</h3><p>${body}</p>
+      <dl class="examples">${examples.map(([text, spelling]) => `
+        <div class="example"><dt lang="yue-Hant">${text}</dt><dd><code>${spelling}</code></dd></div>`
+      ).join("")}</dl>
+    </article>`).join("")}</div>`;
+}
+
+function intro(lesson) {
+  updateNav("home");
+  show(`<section class="workspace">
+    <button class="back" type="button" data-go="home">返回课程</button>
+    <div class="panel">
+      <div class="panel-top"><h2>${lesson.title}</h2><span class="lesson-code">${lesson.label}</span></div>
+      <p>${lesson.description}</p>
+      <h3 class="rules-title">先学规则</h3>
+      ${renderRules(lesson)}
+      <button class="primary" type="button" data-start="${lesson.id}">开始练习</button>
+    </div></section>`);
+}
+
+function start(lesson) {
+  session = {
+    lesson,
+    ids: lesson ? lesson.items.map(item => lesson.id + ":" + item.id) : [...progress.review],
+    index: 0,
+    cleanCount: 0
+  };
+  nextItem();
+}
+
+function nextItem() {
+  session.itemId = session.ids[session.index];
+  session.item = allItems.get(session.itemId);
+  session.needsReview = false;
+  session.solved = false;
+  exercise(Boolean(session.item.choices));
+}
+
+function exercise(choose) {
+  const { item, lesson, index, ids } = session;
+  const title = lesson?.title ?? "错题复习";
+  const returning = lesson ? "home" : "review";
+  const inputAttributes = 'id="answer" name="answer" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入字母" aria-describedby="input-help feedback"';
+  show(`<section class="workspace">
+    <button class="back" type="button" data-go="${returning}">${lesson ? "返回课程" : "返回复习"}</button>
+    <div class="panel">
+      <div class="panel-top"><h2>${title}</h2><span class="meta">第 ${index + 1} / ${ids.length} 题</span></div>
+      <div class="track" role="progressbar" aria-label="已完成题数" aria-valuemin="0" aria-valuemax="${ids.length}" aria-valuenow="${index}"><span style="width:${index / ids.length * 100}%"></span></div>
+      ${item.context ? `<p class="scene-context"><strong>场景</strong> ${item.context}</p>` : ""}
+      <div class="prompt${item.context ? " prompt-scene" : ""}">
+        <p class="meta">${choose ? "普通话" : item.choices ? "粤语口语" : "粤语"}</p>
+        <h3 lang="${choose ? "zh-Hans" : "yue-Hant"}">${choose ? item.meaning : item.text}</h3>
+        ${choose ? "" : '<p class="muted">' + item.meaning + '</p>'}
+      </div>
+      ${choose ? `<p>这句话用粤语口语怎么说？</p><div class="choices">${item.choices.map((choice, i) =>
+        '<button class="secondary" type="button" data-choice="' + i + '" lang="yue-Hant">' + choice + '</button>').join("")}</div>`
+        : `<form id="typing-form" novalidate>
+          <label for="answer">输入粤拼</label>
+          ${item.context ? `<textarea ${inputAttributes} rows="2"></textarea>` : `<input ${inputAttributes} type="text">`}
+          <p id="input-help" class="meta">${item.context
+            ? "可以分段打。空格和标点可省略，按 Enter 检查答案。"
+            : "只打字母就行。音节之间可以留空格，也可以连着打。"}</p>
+          <div id="hint-text" class="hint" hidden></div>
+          <div class="actions"><button type="button" class="secondary" id="hint-button" aria-expanded="false" aria-controls="hint-text">提示</button>
+          <button type="submit" class="primary" id="submit-answer">检查答案</button></div>
+        </form>`}
+      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+      ${lesson ? `<details class="rule-review">
+        <summary>回看本课规则</summary>
+        ${renderRules(lesson)}
+      </details>` : ""}
+    </div></section>`, choose ? "#app" : "#answer");
+}
+
+function requireReview() {
+  session.needsReview = true;
+  if (!progress.review.includes(session.itemId)) {
+    progress.review.push(session.itemId);
+    saveProgress();
+  }
+}
+
+function compact(value, allowPunctuation = false) {
+  const letters = value.toLowerCase().replace(/\s+/g, "");
+  return allowPunctuation ? letters.replace(/[,.!?;:，。！？；：、]/g, "") : letters;
+}
+
+function feedback(message, good = false) {
+  const output = document.querySelector("#feedback");
+  output.textContent = message;
+  output.classList.toggle("good", good);
+}
+
+function checkAnswer() {
+  if (session.solved) {
+    session.index++;
+    if (session.index < session.ids.length) nextItem();
+    else finish();
+    return;
+  }
+
+  const input = document.querySelector("#answer");
+  const answer = compact(input.value, Boolean(session.item.context));
+  if (!answer || !/^[a-z]+$/.test(answer)) {
+    feedback("请输入英文字母。音节之间可以加空格。");
+    input.focus();
+    return;
+  }
+  const accepted = [session.item.answer, ...(session.item.alternates ?? [])];
+  const match = accepted.find(candidate => compact(candidate) === answer);
+  if (!match) {
+    requireReview();
+    feedback("拼写还不对。可以看看提示，再试一次。");
+    input.focus();
+    return;
+  }
+
+  session.solved = true;
+  if (!session.needsReview) session.cleanCount++;
+  if (!session.lesson && !session.needsReview) {
+    progress.review = progress.review.filter(id => id !== session.itemId);
+    saveProgress();
+  }
+  input.readOnly = true;
+  document.querySelector("#hint-button").disabled = true;
+  const submit = document.querySelector("#submit-answer");
+  submit.textContent = session.index === session.ids.length - 1 ? "查看结果" : "下一题";
+  submit.focus();
+  feedback("打对了！" + session.item.text + " · " + match, true);
+}
+
+function revealHint() {
+  const hint = document.querySelector("#hint-text");
+  const button = document.querySelector("#hint-button");
+  if (hint.hidden) {
+    requireReview();
+    hint.textContent = session.item.tip;
+    hint.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    button.textContent = "收起提示";
+  }
+}
+
+function finish() {
+  const { lesson, ids, cleanCount } = session;
+  if (lesson && !progress.completed.includes(lesson.id)) {
+    progress.completed.push(lesson.id);
+    saveProgress();
+  }
+  const next = lesson && lessons[lessons.indexOf(lesson) + 1];
+  show(`<section class="workspace"><div class="panel summary">
+    <h2>${lesson ? "本课完成！" : "复习完成！"}</h2>
+    <p>完成 ${ids.length} 题，其中 ${cleanCount} 题一次答对且没有用提示。</p>
+    <p class="muted">${progress.review.length ? "还有 " + progress.review.length + " 题待复习。" : "目前没有待复习的题目。"}</p>
+    <div class="actions">
+      <button class="secondary" type="button" data-go="home">返回课程</button>
+      ${next ? '<button class="primary" type="button" data-lesson="' + next.id + '">下一课</button>'
+        : progress.review.length ? '<button class="primary" type="button" data-go="review">去复习</button>' : ""}
+    </div></div></section>`);
+}
+
+function review() {
+  session = undefined;
+  updateNav("review");
+  show(`<section class="workspace"><div class="panel summary">
+    <h2>错题复习</h2>
+    ${progress.review.length ? `
+      <p>答错或看过提示的题会收在这里。下次自己一次答对，就可以把它从列表里划掉。</p>
+      <ul class="review-list">${progress.review.map(id => {
+        const item = allItems.get(id);
+        return "<li>" + (item.choices ? item.meaning : item.text + " · " + item.meaning) + "</li>";
+      }).join("")}</ul>
+      <div><button class="primary" type="button" data-start="review">复习 ${progress.review.length} 题</button></div>`
+      : `<p>目前没有待复习的题目。</p><div><button class="primary" type="button" data-go="home">查看课程</button></div>`}
+  </div></section>`);
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.dataset.go === "home") home();
+  if (button.dataset.go === "review") review();
+  if (button.dataset.lesson) intro(lessons.find(lesson => lesson.id === button.dataset.lesson));
+  if (button.dataset.start) start(lessons.find(lesson => lesson.id === button.dataset.start));
+  if (button.dataset.choice !== undefined) {
+    if (session.item.choices[Number(button.dataset.choice)] === session.item.text) {
+      exercise(false);
+    } else {
+      requireReview();
+      button.classList.add("wrong");
+      button.disabled = true;
+      feedback("这个选项的意思不一样。再想想粤语会怎么说。");
+      document.querySelector(".choices button:not(:disabled)")?.focus();
+    }
+  }
+  if (button.id === "hint-button") {
+    const hint = document.querySelector("#hint-text");
+    if (hint.hidden) revealHint();
+    else {
+      hint.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      button.textContent = "提示";
+    }
+  }
+});
+
+app.addEventListener("toggle", event => {
+  if (event.target.matches(".rule-review") && event.target.open && !session.solved) {
+    requireReview();
+  }
+}, true);
+
+app.addEventListener("keydown", event => {
+  if (!event.target.matches("textarea#answer") || event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  event.target.form.requestSubmit();
+});
+
+app.addEventListener("submit", event => {
+  if (event.target.id !== "typing-form") return;
+  event.preventDefault();
+  checkAnswer();
+});
+
+home();

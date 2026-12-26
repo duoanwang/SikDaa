@@ -91,3 +91,6 @@ form .actions{margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
 [hidden]{display:none!important}
 @media(max-width:760px){.bar,main,footer{padding-inline:17px}.hero{padding:30px;min-height:260px}.lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:510px){main{padding-top:18px}.bar{min-height:62px;gap:6px}.brand-name{font-size:19px}.brand{gap:7px}.brand-mark{width:30px;height:30px;font-size:17px}nav{gap:0}nav button{padding:7px 8px}.hero{grid-template-columns:1fr;padding:23px;gap:22px}.hero p{margin-block:12px 16px}.art{width:min(78%,250px);margin-bottom:13px;transform:rotate(-5deg)}.art-keys span{min-height:33px}.art-screen strong{font-size:20px}.lesson-grid{grid-template-columns:1fr}.section-head{margin-top:24px}}
+.source-note{color:var(--muted);margin:0 0 12px;font-size:.9rem}
+.source-note a,.excerpt-source{color:var(--green);text-underline-offset:.18em}
+.excerpt-source{display:inline-block;margin-top:7px;font-size:.86rem}

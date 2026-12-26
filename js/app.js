@@ -80,6 +80,7 @@ function renderGroup(group) {
         <h2 id="${group.id}-title">${group.title}</h2>
         <p class="meta">已完成 ${completed} / ${group.lessons.length} 课</p>
       </div>
+      ${group.source ? `<p class="source-note">拼写规则参考 <a href="${group.source}" target="_blank" rel="noopener noreferrer">粤拼网《我只会普通话拼音》</a>。</p>` : ""}
       <div class="lesson-grid">${group.lessons.map(lesson => `
         <button type="button" class="lesson" data-lesson="${lesson.id}">
           <div class="lesson-top"><span class="lesson-code">${lesson.label}</span></div>
@@ -100,6 +101,7 @@ function renderRules(lesson) {
 }
 
 function intro(lesson) {
+  session = undefined;
   updateNav("home");
   show(`<section class="workspace">
     <button class="back" type="button" data-go="home">返回课程</button>
@@ -145,6 +147,7 @@ function exercise(choose) {
         <p class="meta">${choose ? "普通话" : item.choices ? "粤语口语" : "粤语"}</p>
         <h3 lang="${choose ? "zh-Hans" : "yue-Hant"}">${choose ? item.meaning : item.text}</h3>
         ${choose ? "" : '<p class="muted">' + item.meaning + '</p>'}
+        ${item.source ? `<a class="excerpt-source" href="${item.source}" target="_blank" rel="noopener noreferrer">查看文字出处</a>` : ""}
       </div>
       ${choose ? `<p>这句话用粤语口语怎么说？</p><div class="choices">${item.choices.map((choice, i) =>
         '<button class="secondary" type="button" data-choice="' + i + '" lang="yue-Hant">' + choice + '</button>').join("")}</div>`
@@ -156,6 +159,7 @@ function exercise(choose) {
             : "只打字母就行。音节之间可以留空格，也可以连着打。"}</p>
           <div id="hint-text" class="hint" hidden></div>
           <div class="actions"><button type="button" class="secondary" id="hint-button" aria-expanded="false" aria-controls="hint-text">提示</button>
+          <button type="button" class="secondary" id="lesson-results" hidden>查看本课结果</button>
           <button type="submit" class="primary" id="submit-answer">检查答案</button></div>
         </form>`}
       <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
@@ -188,8 +192,13 @@ function feedback(message, good = false) {
 function checkAnswer() {
   if (session.solved) {
     session.index++;
-    if (session.index < session.ids.length) nextItem();
-    else finish();
+    if (session.index < session.ids.length) {
+      nextItem();
+    } else {
+      const next = followingLesson(session.lesson);
+      if (next) intro(next);
+      else finish();
+    }
     return;
   }
 
@@ -218,7 +227,14 @@ function checkAnswer() {
   input.readOnly = true;
   document.querySelector("#hint-button").disabled = true;
   const submit = document.querySelector("#submit-answer");
-  submit.textContent = session.index === session.ids.length - 1 ? "查看结果" : "下一题";
+  const last = session.index === session.ids.length - 1;
+  const next = last && followingLesson(session.lesson);
+  if (last && session.lesson && !progress.completed.includes(session.lesson.id)) {
+    progress.completed.push(session.lesson.id);
+    saveProgress();
+  }
+  document.querySelector("#lesson-results").hidden = !next;
+  submit.textContent = next ? "继续下一课" : last ? "查看结果" : "下一题";
   submit.focus();
   feedback("打对了！" + session.item.text + " · " + match, true);
 }
@@ -235,13 +251,13 @@ function revealHint() {
   }
 }
 
+function followingLesson(lesson) {
+  return lesson && lessons[lessons.indexOf(lesson) + 1];
+}
+
 function finish() {
   const { lesson, ids, cleanCount } = session;
-  if (lesson && !progress.completed.includes(lesson.id)) {
-    progress.completed.push(lesson.id);
-    saveProgress();
-  }
-  const next = lesson && lessons[lessons.indexOf(lesson) + 1];
+  const next = followingLesson(lesson);
   show(`<section class="workspace"><div class="panel summary">
     <h2>${lesson ? "本课完成！" : "复习完成！"}</h2>
     <p>完成 ${ids.length} 题，其中 ${cleanCount} 题一次答对且没有用提示。</p>
@@ -287,6 +303,7 @@ document.addEventListener("click", event => {
       document.querySelector(".choices button:not(:disabled)")?.focus();
     }
   }
+  if (button.id === "lesson-results") finish();
   if (button.id === "hint-button") {
     const hint = document.querySelector("#hint-text");
     if (hint.hidden) revealHint();

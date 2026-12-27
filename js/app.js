@@ -43,7 +43,7 @@ function updateNav(view) {
     }
   }
   document.querySelector("#review-nav").textContent =
-    progress.review.length ? "复习 · " + progress.review.length : "复习";
+    progress.review.length ? "复习 " + progress.review.length : "复习";
 }
 
 function show(markup, focus = "#app") {
@@ -64,14 +64,13 @@ function home() {
   show(`
     <section class="hero" aria-labelledby="title">
       <div>
-        <h1 id="title">學粵拼，<br><span>識打廣東話。</span></h1>
+        <h1 id="title" lang="yue-Hant">學粵拼，<br>識打廣東話。</h1>
         <p>从熟悉的普通话入手，学粤拼，打出地道的粤语口语。练习时只打字母，声调数字可以省略。</p>
         ${action}
       </div>
-      <div class="art" aria-hidden="true">
-        <div class="art-screen"><strong>識打</strong><span>sik daa</span></div>
-        <div class="art-keys"><span class="lit">S</span><span>I</span><span>K</span><span>J</span>
-        <span class="lit">D</span><span class="lit">A</span><span>N</span><span>G</span></div>
+      <div class="type-specimen" aria-hidden="true">
+        <div class="type-sample">sik daa</div>
+        <div class="type-caption"><span lang="yue-Hant">識打</span><span>粤拼</span></div>
       </div>
     </section>
     ${lessonGroups.map(renderGroup).join("")}`);
@@ -87,9 +86,9 @@ function renderGroup(group) {
       ${group.source ? `<p class="source-note">拼写规则参考 <a href="${group.source}" target="_blank" rel="noopener noreferrer">粤拼网《我只会普通话拼音》</a>。</p>` : ""}
       <div class="lesson-grid">${group.lessons.map(lesson => `
         <button type="button" class="lesson" data-lesson="${lesson.id}">
-          <div class="lesson-top"><span class="lesson-code">${lesson.label}</span></div>
-          <h3>${lesson.title}</h3><p>${lesson.description}</p>
-          <div class="lesson-foot"><span>${lesson.items.length} 道练习</span><strong>${progress.completed.includes(lesson.id) ? "已完成 · 重练" : "开始"}</strong></div>
+          <span class="lesson-code">${lesson.label}</span>
+          <span class="lesson-copy"><span class="lesson-title">${lesson.title}</span><span class="lesson-description">${lesson.description}</span></span>
+          <div class="lesson-foot"><span>${lesson.items.length} 道练习</span><strong>${progress.completed.includes(lesson.id) ? "已完成，可重练" : "开始"}</strong></div>
         </button>`).join("")}</div>
     </section>`;
 }

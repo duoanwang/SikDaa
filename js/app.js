@@ -3,12 +3,14 @@
 const lessons = lessonGroups.flatMap(group => group.lessons);
 const storageKey = "sikdaa-progress-v1";
 const wrongAttemptsForAnswer = 3;
+const sessionKey = "sikdaa-view-v1";
 const allItems = new Map(lessons.flatMap(lesson =>
   lesson.items.map(item => [lesson.id + ":" + item.id, item])
 ));
 const app = document.querySelector("#app");
 let progress = readProgress();
 let session;
+let view;
 let activePronunciation;
 window.speechSynthesis?.getVoices();
 
@@ -54,6 +56,7 @@ function show(markup, focus = "#app") {
 }
 
 function home() {
+  view = { name: "home" };
   session = undefined;
   updateNav("home");
   const next = lessons.find(lesson => !progress.completed.includes(lesson.id));
@@ -104,6 +107,7 @@ function renderRules(lesson) {
 }
 
 function intro(lesson) {
+  view = { name: "intro", lessonId: lesson.id };
   session = undefined;
   updateNav("home");
   show(`<section class="workspace">
@@ -132,6 +136,8 @@ function nextItem() {
   session.item = allItems.get(session.itemId);
   session.needsReview = false;
   session.solved = false;
+  session.matchedAnswer = undefined;
+  session.mistakes = [];
   session.hintUsed = false;
   session.wrongAttempts = 0;
   session.answerRevealed = false;
@@ -139,6 +145,7 @@ function nextItem() {
 }
 
 function exercise(choose) {
+  view = { name: "exercise", choose };
   const { item, lesson, index, ids } = session;
   const title = lesson?.title ?? "错题复习";
   const returning = lesson ? "home" : "review";
@@ -167,6 +174,7 @@ function exercise(choose) {
           <p id="input-help" class="meta">${item.context
             ? "可以分段打。空格和标点可省略，按 Enter 检查答案。"
             : "只打字母就行。音节之间可以留空格，也可以连着打。"}</p>
+          <p id="spelling-mistakes" class="spelling-mistakes" role="status" hidden></p>
           <div id="hint-text" class="hint" hidden></div>
           <div id="answer-guide" class="hint" hidden>
             <p>照着下面的粤拼打对一遍，就可以继续。</p>
@@ -252,6 +260,62 @@ function feedback(message, good = false) {
   output.classList.toggle("good", good);
 }
 
+// Align uninterrupted input by letter so one deletion does not mark the rest of the sentence.
+function spellingMistakes(input, expected) {
+  const syllables = expected.split(" ");
+  const typedSyllables = input.toLowerCase().match(/[a-z]+/g) ?? [];
+  if (typedSyllables.length === syllables.length) {
+    return syllables.flatMap((syllable, index) => syllable === typedSyllables[index] ? [] : [index]);
+  }
+
+  const owners = syllables.flatMap((syllable, index) => Array(syllable.length).fill(index));
+  const target = syllables.join("");
+  const typed = typedSyllables.join("");
+  const costs = Array.from({ length: target.length + 1 }, () => Array(typed.length + 1).fill(0));
+  for (let i = 0; i <= target.length; i++) costs[i][0] = i;
+  for (let j = 0; j <= typed.length; j++) costs[0][j] = j;
+  for (let i = 1; i <= target.length; i++) {
+    for (let j = 1; j <= typed.length; j++) {
+      costs[i][j] = Math.min(costs[i - 1][j] + 1, costs[i][j - 1] + 1,
+        costs[i - 1][j - 1] + Number(target[i - 1] !== typed[j - 1]));
+    }
+  }
+
+  const wrong = new Set();
+  let i = target.length;
+  let j = typed.length;
+  while (i || j) {
+    if (i && j && target[i - 1] === typed[j - 1]) {
+      i--;
+      j--;
+    } else if (i && j && costs[i][j] === costs[i - 1][j - 1] + 1) {
+      wrong.add(owners[--i]);
+      j--;
+    } else if (i && costs[i][j] === costs[i - 1][j] + 1) {
+      wrong.add(owners[--i]);
+    } else {
+      wrong.add(owners[Math.max(0, i - 1)]);
+      j--;
+    }
+  }
+  return [...wrong].sort((a, b) => a - b);
+}
+
+function showSpellingMistakes(indices) {
+  session.mistakes = indices;
+  const output = document.querySelector("#spelling-mistakes");
+  output.hidden = !indices.length;
+  if (!indices.length) {
+    output.textContent = "";
+    return;
+  }
+  const characters = session.item.text.match(/\p{Script=Han}/gu);
+  const syllables = session.item.answer.split(" ");
+  output.innerHTML = "请检查 " + indices.map(index =>
+    `<span lang="yue-Hant">「${characters[index]}」 <code>${syllables[index]}</code></span>`
+  ).join(" ");
+}
+
 function checkAnswer() {
   if (session.solved) {
     session.index++;
@@ -266,6 +330,7 @@ function checkAnswer() {
   }
 
   const input = document.querySelector("#answer");
+  showSpellingMistakes([]);
   const answer = compact(input.value, Boolean(session.item.context));
   if (!answer || !/^[a-z]+$/.test(answer)) {
     feedback("请输入英文字母。音节之间可以加空格。");
@@ -278,6 +343,9 @@ function checkAnswer() {
   const match = accepted.find(candidate => compact(candidate) === answer);
   if (!match) {
     requireReview();
+    if (session.itemId.startsWith("long-sentences:")) {
+      showSpellingMistakes(spellingMistakes(input.value, session.item.answer));
+    }
     if (session.answerRevealed) {
       feedback("还没打对。请对照上面的答案再试一次。");
     } else {
@@ -291,25 +359,31 @@ function checkAnswer() {
   }
 
   session.solved = true;
+  session.matchedAnswer = match;
   if (!session.needsReview) session.cleanCount++;
   if (!session.lesson && !session.needsReview) {
     progress.review = progress.review.filter(id => id !== session.itemId);
     saveProgress();
   }
-  input.readOnly = true;
+  if (session.lesson && session.index === session.ids.length - 1
+      && !progress.completed.includes(session.lesson.id)) {
+    progress.completed.push(session.lesson.id);
+    saveProgress();
+  }
+  showSolvedAnswer();
+}
+
+function showSolvedAnswer() {
+  document.querySelector("#answer").readOnly = true;
   document.querySelector("#hint-button").disabled = true;
   document.querySelector("#reveal-answer").hidden = true;
   const submit = document.querySelector("#submit-answer");
   const last = session.index === session.ids.length - 1;
   const next = last && followingLesson(session.lesson);
-  if (last && session.lesson && !progress.completed.includes(session.lesson.id)) {
-    progress.completed.push(session.lesson.id);
-    saveProgress();
-  }
   document.querySelector("#lesson-results").hidden = !next;
   submit.textContent = next ? "继续下一课" : last ? "查看结果" : "下一题";
   submit.focus();
-  feedback("打对了！" + session.item.text + " · " + match, true);
+  feedback("打对了！" + session.item.text + " · " + session.matchedAnswer, true);
 }
 
 function revealHint() {
@@ -337,15 +411,20 @@ function canRevealAnswer() {
 function revealAnswer() {
   if (!canRevealAnswer()) return;
   session.answerRevealed = true;
+  document.querySelector("#answer").value = "";
+  showSpellingMistakes([]);
+  showAnswerGuide();
+  document.querySelector("#answer").focus();
+  feedback("请亲手把答案打一遍。");
+}
+
+function showAnswerGuide() {
   document.querySelector("#reveal-answer").hidden = true;
   document.querySelector("#shown-answer").textContent = session.item.answer;
   document.querySelector("#answer-guide").hidden = false;
   const input = document.querySelector("#answer");
-  input.value = "";
   input.setAttribute("aria-describedby", "answer-guide feedback");
   document.querySelector("#submit-answer").textContent = "检查重打";
-  input.focus();
-  feedback("请亲手把答案打一遍。");
 }
 
 function followingLesson(lesson) {
@@ -353,6 +432,7 @@ function followingLesson(lesson) {
 }
 
 function finish() {
+  view = { name: "finish" };
   const { lesson, ids, cleanCount } = session;
   const next = followingLesson(lesson);
   show(`<section class="workspace"><div class="panel summary">
@@ -367,6 +447,7 @@ function finish() {
 }
 
 function review() {
+  view = { name: "review" };
   session = undefined;
   updateNav("review");
   show(`<section class="workspace"><div class="panel summary">
@@ -380,6 +461,65 @@ function review() {
       <div><button class="primary" type="button" data-start="review">复习 ${progress.review.length} 题</button></div>`
       : `<p>目前没有待复习的题目。</p><div><button class="primary" type="button" data-go="home">查看课程</button></div>`}
   </div></section>`);
+}
+
+function saveView() {
+  try {
+    const snapshot = { ...view };
+    if (session) {
+      const { item, lesson, ...attempt } = session;
+      snapshot.attempt = { ...attempt, lessonId: lesson?.id };
+    }
+    if (view.name === "exercise" && !view.choose) {
+      snapshot.draft = document.querySelector("#answer").value;
+      snapshot.hintOpen = !document.querySelector("#hint-text").hidden;
+    }
+    sessionStorage.setItem(sessionKey, JSON.stringify(snapshot));
+  } catch {
+    // The current tab can continue even when storage is unavailable.
+  }
+}
+
+function restoreView() {
+  try {
+    const snapshot = JSON.parse(sessionStorage.getItem(sessionKey));
+    if (!snapshot) return false;
+    const lessonId = snapshot.attempt?.lessonId ?? snapshot.lessonId;
+    const lesson = lessons.find(candidate => candidate.id === lessonId);
+    if (lessonId && !lesson) return false;
+    if (snapshot.name === "intro" && lesson) {
+      intro(lesson);
+      return true;
+    }
+    if (snapshot.name === "review") {
+      review();
+      return true;
+    }
+    const attempt = snapshot.attempt;
+    if (!Array.isArray(attempt?.ids) || !attempt.ids.length || !attempt.ids.every(id => allItems.has(id))) return false;
+    if (snapshot.name === "finish") {
+      session = { ...attempt, lesson };
+      updateNav(lesson ? "home" : "review");
+      finish();
+      return true;
+    }
+    const itemId = attempt.ids[attempt.index];
+    if (snapshot.name !== "exercise" || !itemId) return false;
+    session = { ...attempt, itemId, item: allItems.get(itemId), lesson };
+    updateNav(lesson ? "home" : "review");
+    exercise(Boolean(snapshot.choose));
+    if (!snapshot.choose) {
+      document.querySelector("#answer").value = snapshot.draft ?? "";
+      if (snapshot.hintOpen) revealHint();
+      if (session.answerRevealed) showAnswerGuide();
+      else document.querySelector("#reveal-answer").hidden = !canRevealAnswer();
+      showSpellingMistakes(session.mistakes ?? []);
+      if (session.solved) showSolvedAnswer();
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 document.addEventListener("click", event => {
@@ -412,11 +552,13 @@ document.addEventListener("click", event => {
       button.textContent = "提示";
     }
   }
+  saveView();
 });
 
 app.addEventListener("toggle", event => {
   if (event.target.matches(".rule-review") && event.target.open && !session.solved) {
     requireReview();
+    saveView();
   }
 }, true);
 
@@ -446,6 +588,8 @@ app.addEventListener("submit", event => {
   if (event.target.id !== "typing-form") return;
   event.preventDefault();
   checkAnswer();
+  saveView();
 });
 
-home();
+app.addEventListener("input", saveView);
+if (!restoreView()) home();

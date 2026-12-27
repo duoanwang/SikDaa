@@ -179,3 +179,8 @@ form .actions { margin-top: var(--space-md); justify-content: flex-end; }
   .lesson { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-xs) var(--space-md); }
   .lesson-foot { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); text-align: start; }
 }
+
+#app:focus { outline: none; }
+.spelling-mistakes { margin-block: var(--space-sm); }
+.spelling-mistakes span { display: inline-block; }
+.spelling-mistakes code { color: var(--color-error); font-weight: 500; }

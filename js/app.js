@@ -1,6 +1,9 @@
 "use strict";
 
 const lessons = lessonGroups.flatMap(group => group.lessons);
+const advancedLessonIds = new Set(
+  lessonGroups.find(group => group.id === "advanced").lessons.map(lesson => lesson.id)
+);
 const storageKey = "sikdaa-progress-v1";
 const wrongAttemptsForAnswer = 3;
 const sessionKey = "sikdaa-view-v1";
@@ -342,7 +345,7 @@ function checkAnswer() {
   const match = accepted.find(candidate => compact(candidate) === answer);
   if (!match) {
     requireReview();
-    if (session.itemId.startsWith("long-sentences:")) {
+    if (advancedLessonIds.has(session.itemId.split(":", 1)[0])) {
       showSpellingMistakes(spellingMistakes(input.value, session.item.answer));
     }
     if (session.answerRevealed) {

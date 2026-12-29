@@ -7,14 +7,16 @@ const advancedLessonIds = new Set(
 const storageKey = "sikdaa-progress-v1";
 const wrongAttemptsForAnswer = 3;
 const sessionKey = "sikdaa-view-v1";
-const allItems = new Map(lessons.flatMap(lesson =>
-  lesson.items.map(item => [lesson.id + ":" + item.id, item])
-));
+const chatItemIds = new Set(chatItems.map(([id]) => id));
+const allItems = new Map([
+  ...lessons.flatMap(lesson => lesson.items.map(item => [lesson.id + ":" + item.id, item])),
+  ...chatItems
+]);
 const app = document.querySelector("#app");
 let progress = readProgress();
 let session;
 let view;
-let activePronunciation;
+const pendingPronunciations = new Set();
 window.speechSynthesis?.getVoices();
 
 function readProgress() {
@@ -51,9 +53,10 @@ function updateNav(view) {
     progress.review.length ? "复习 " + progress.review.length : "复习";
 }
 
-function show(markup, focus = "#app") {
-  stopPronunciation();
+function show(markup, focus = "#app", { keepPronunciation = false } = {}) {
+  if (!keepPronunciation) stopPronunciation();
   app.innerHTML = markup;
+  if (pendingPronunciations.size) pronunciationStatus("正在播放粤语发音…");
   document.querySelector(focus)?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -206,47 +209,59 @@ function cantoneseVoice(voices) {
 }
 
 function playPronunciation(text) {
+  stopPronunciation();
+  queuePronunciation(text);
+}
+
+function pronunciationStatus(message) {
   const status = document.querySelector("#pronunciation-status");
+  if (status) status.textContent = message;
+}
+
+function queuePronunciation(...messages) {
   const synthesis = window.speechSynthesis;
   if (!synthesis || !window.SpeechSynthesisUtterance) {
-    status.textContent = "当前浏览器不支持语音播放。";
+    pronunciationStatus("当前浏览器不支持语音播放。");
     return;
   }
 
   const voice = cantoneseVoice(synthesis.getVoices());
   if (!voice) {
-    status.textContent = "暂时找不到粤语语音。可在系统的朗读语音设置中添加粤语，再刷新页面。";
+    pronunciationStatus("暂时找不到粤语语音。可在系统的朗读语音设置中添加粤语，再刷新页面。");
     return;
   }
 
-  stopPronunciation();
-  const utterance = new window.SpeechSynthesisUtterance(text);
-  utterance.voice = voice;
-  utterance.lang = voice.lang;
-  utterance.rate = 0.9;
-  activePronunciation = utterance;
-  status.textContent = "正在播放粤语发音…";
-  utterance.onend = () => finishPronunciation(utterance, status, "");
-  utterance.onerror = () => finishPronunciation(utterance, status, "粤语发音暂时无法播放，请重试。");
-  synthesis.speak(utterance);
+  pronunciationStatus("正在播放粤语发音…");
+  for (const text of messages) {
+    const utterance = new window.SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = 0.9;
+    pendingPronunciations.add(utterance);
+    utterance.onend = () => finishPronunciation(utterance, "");
+    utterance.onerror = () => finishPronunciation(utterance, "粤语发音暂时无法播放，请重试。");
+    synthesis.speak(utterance);
+  }
 }
 
-function finishPronunciation(utterance, status, message) {
-  if (activePronunciation !== utterance) return;
-  activePronunciation = undefined;
-  status.textContent = message;
+function finishPronunciation(utterance, message) {
+  if (pendingPronunciations.delete(utterance) && !pendingPronunciations.size) pronunciationStatus(message);
 }
 
 function stopPronunciation() {
-  if (!activePronunciation) return;
-  activePronunciation = undefined;
+  if (!pendingPronunciations.size) return;
+  pendingPronunciations.clear();
   window.speechSynthesis.cancel();
 }
 
 function requireReview() {
   session.needsReview = true;
-  if (!progress.review.includes(session.itemId)) {
-    progress.review.push(session.itemId);
+  addToReview(session.itemId);
+}
+
+function addToReview(itemId) {
+  if (!progress.review.includes(itemId)) {
+    progress.review.push(itemId);
     saveProgress();
   }
 }
@@ -303,6 +318,11 @@ function spellingMistakes(input, expected) {
   return [...wrong].sort((a, b) => a - b);
 }
 
+function mistakeCharacters(item, indices) {
+  const characters = item.text.match(/\p{Script=Han}/gu);
+  return indices.map(index => characters[index]);
+}
+
 function showSpellingMistakes(indices) {
   session.mistakes = indices;
   const output = document.querySelector("#spelling-mistakes");
@@ -311,9 +331,8 @@ function showSpellingMistakes(indices) {
     output.textContent = "";
     return;
   }
-  const characters = session.item.text.match(/\p{Script=Han}/gu);
-  output.innerHTML = "请检查 " + indices.map(index =>
-    `<span lang="yue-Hant">「${characters[index]}」</span>`
+  output.innerHTML = "请检查 " + mistakeCharacters(session.item, indices).map(character =>
+    `<span lang="yue-Hant">「${character}」</span>`
   ).join(" ");
 }
 
@@ -332,7 +351,8 @@ function checkAnswer() {
 
   const input = document.querySelector("#answer");
   showSpellingMistakes([]);
-  const answer = compact(input.value, Boolean(session.item.context));
+  const isChatItem = chatItemIds.has(session.itemId);
+  const answer = compact(input.value, Boolean(session.item.context) || isChatItem);
   if (!answer || !/^[a-z]+$/.test(answer)) {
     feedback("请输入英文字母。音节之间可以加空格。");
     input.focus();
@@ -344,7 +364,7 @@ function checkAnswer() {
   const match = accepted.find(candidate => compact(candidate) === answer);
   if (!match) {
     requireReview();
-    if (advancedLessonIds.has(session.itemId.split(":", 1)[0])) {
+    if (isChatItem || advancedLessonIds.has(session.itemId.split(":", 1)[0])) {
       showSpellingMistakes(spellingMistakes(input.value, session.item.answer));
     }
     if (session.answerRevealed) {
@@ -497,6 +517,18 @@ function restoreView() {
       review();
       return true;
     }
+    if (snapshot.name === "lab") {
+      typingLab(snapshot.practice);
+      return true;
+    }
+    if (snapshot.name === "chat-home") {
+      chatHome(snapshot.mode);
+      return true;
+    }
+    if (snapshot.name === "chat-game") {
+      showChat(snapshot.game);
+      return true;
+    }
     const attempt = snapshot.attempt;
     if (!Array.isArray(attempt?.ids) || !attempt.ids.length || !attempt.ids.every(id => allItems.has(id))) return false;
     if (snapshot.name === "finish") {
@@ -528,6 +560,8 @@ document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   if (button.dataset.go === "home") home();
+  if (button.dataset.go === "lab" && view.name !== "lab") typingLab();
+  if (button.dataset.go === "chat") chatHome(view.game?.mode ?? view.mode);
   if (button.dataset.go === "review") review();
   if (button.dataset.lesson) intro(lessons.find(lesson => lesson.id === button.dataset.lesson));
   if (button.dataset.start) start(lessons.find(lesson => lesson.id === button.dataset.start));
@@ -554,6 +588,7 @@ document.addEventListener("click", event => {
       button.textContent = "提示";
     }
   }
+  handleChatClick(button);
   saveView();
 });
 
@@ -565,7 +600,7 @@ app.addEventListener("toggle", event => {
 }, true);
 
 app.addEventListener("keydown", event => {
-  if (!event.target.matches("textarea#answer") || event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  if (!event.target.matches("textarea#answer, textarea#lab-answer, textarea#chat-answer") || event.key !== "Enter" || event.shiftKey || event.isComposing) return;
   event.preventDefault();
   event.target.form.requestSubmit();
 });
@@ -587,9 +622,10 @@ app.addEventListener("beforeinput", event => {
 });
 
 app.addEventListener("submit", event => {
-  if (event.target.id !== "typing-form") return;
+  if (event.target.id !== "typing-form" && event.target.id !== "chat-form") return;
   event.preventDefault();
-  checkAnswer();
+  if (event.target.id === "chat-form") sendChatReply();
+  else checkAnswer();
   saveView();
 });
 

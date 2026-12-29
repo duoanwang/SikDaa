@@ -105,6 +105,26 @@ footer span { margin-inline-start: var(--space-sm); }
   text-decoration: underline;
   text-underline-offset: .18em;
 }
+.back-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.back-icon::before, .back-icon::after { content: ""; }
+.back-icon::before { width: 16px; height: 2px; background: currentColor; }
+.back-icon::after {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateX(-3px) rotate(45deg);
+}
+.back-icon:hover { background: var(--color-paper-2); }
 .panel { padding-block: var(--space-md); border-top: 3px double var(--color-rule-2); }
 .panel-top { border-bottom: 1px solid var(--color-rule); padding-bottom: var(--space-md); margin-bottom: var(--space-md); }
 .panel h2 { font-size: var(--text-2xl); }
@@ -207,9 +227,9 @@ form .actions { margin-top: var(--space-md); justify-content: flex-end; }
 .lab-details label:not(:first-child) { margin-top: var(--space-sm); }
 
 .chat .panel-top h1 { font-size: var(--text-2xl); }
-.chat-modes { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
-.chat-modes button { padding-inline: var(--space-sm); }
-.chat-modes button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+.practice-modes { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.practice-modes button { padding-inline: var(--space-sm); }
+.practice-modes button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
 .chat-scenes { display: grid; gap: var(--space-xs); margin-top: var(--space-md); }
 .chat-scenes button { display: grid; gap: var(--space-2xs); padding-block: var(--space-sm); text-align: start; }
 .chat-scenes span { color: var(--color-muted); font-size: var(--text-sm); }

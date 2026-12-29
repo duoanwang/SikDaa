@@ -1,7 +1,7 @@
 "use strict";
 
 function chatModes(mode) {
-  return `<div class="chat-modes" role="group" aria-label="练习模式">
+  return `<div class="practice-modes" role="group" aria-label="练习模式">
     <button type="button" class="secondary" data-chat-mode="guided" aria-pressed="${mode !== "challenge"}">引导模式</button>
     <button type="button" class="secondary" data-chat-mode="challenge" aria-pressed="${mode === "challenge"}">挑战模式</button>
   </div>`;
@@ -23,20 +23,20 @@ function chatHome(mode = "guided", focus) {
   </section>`, focus);
 }
 
-function chatMessageLine(text) {
+function chatMessageLine(text, speaker) {
   return `<div class="chat-message-line">
-    <p lang="yue-Hant">${text}</p><button type="button" class="chat-replay" data-chat-replay aria-label="重听这条消息">重听</button>
+    <p lang="yue-Hant">${text}</p><button type="button" class="chat-replay" data-chat-replay="${speaker}" aria-label="重听这条消息">重听</button>
   </div>`;
 }
 
 function chatThread(scene, branch, game) {
   const received = message => `<li class="chat-bubble chat-received">
-    <p class="meta">对方</p>${chatMessageLine(message.text)}
+    <p class="meta">对方</p>${chatMessageLine(message.text, "male")}
     <details><summary>普通话释义</summary><p>${message.meaning}</p></details>
   </li>`;
   const sent = (item, round) => {
     const reply = chatReplies(item)[game.sent?.[round] ?? 0] ?? item;
-    return `<li class="chat-bubble chat-sent"><p class="meta">你</p>${chatMessageLine(reply.text)}</li>`;
+    return `<li class="chat-bubble chat-sent"><p class="meta">你</p>${chatMessageLine(reply.text, "female")}</li>`;
   };
   return `<ol class="chat-thread" aria-label="对话消息">
     ${received(scene.opening)}
@@ -76,7 +76,7 @@ function showChat(game, focus = "#chat-task") {
   session = undefined;
   updateNav("chat");
   show(`<section class="workspace chat" aria-labelledby="chat-title">
-    <button class="back" type="button" data-chat-home>返回聊天场景</button>
+    <button class="back back-icon" type="button" data-chat-home aria-label="返回聊天场景"></button>
     <div class="panel">
       <div class="panel-top">
         <h1 id="chat-title">${scene.title}</h1>
@@ -91,7 +91,7 @@ function showChat(game, focus = "#chat-task") {
           <div class="choices">${scene.branches.map(({ first }, index) => `
             <button class="secondary" type="button" data-chat-branch="${index}">${first.meaning}</button>`).join("")}</div>` : `
           <h2 id="chat-task" tabindex="-1">${game.stage === "summary" ? "对话完成" : "换情境练习完成"}</h2>
-          ${completedReply ? `<div class="chat-bubble chat-sent chat-transfer-answer">${chatMessageLine(completedReply.text)}<code>${completedReply.answer}</code></div>` : ""}
+          ${completedReply ? `<div class="chat-bubble chat-sent chat-transfer-answer">${chatMessageLine(completedReply.text, "female")}<code>${completedReply.answer}</code></div>` : ""}
           <p>${scene.takeaway}</p>
           <div class="actions">${game.stage === "summary" ? '<button class="primary" type="button" data-chat-transfer>换个情境练一练</button>' : '<button class="primary" type="button" data-chat-home>选一个场景</button>'}</div>`}
       </div>
@@ -109,7 +109,8 @@ function showChat(game, focus = "#chat-task") {
 
 function newChat(sceneId, mode) {
   showChat({ sceneId, mode, stage: "chat", branch: null, round: 0, selected: false, draft: "", message: "", sent: [] });
-  queuePronunciation(chatScenes.find(scene => scene.id === sceneId).opening.text);
+  const scene = chatScenes.find(scene => scene.id === sceneId);
+  queueChatAudio({ text: scene.opening.text, speaker: "male" });
 }
 
 function chatItem(game) {
@@ -152,7 +153,7 @@ function sendChatReply() {
       game.message = `请检查${characters.map(character => `「${character}」`).join(" ")}。`;
     }
   } else {
-    const messages = [replies[matchIndex].text];
+    const messages = [{ text: replies[matchIndex].text, speaker: "female" }];
     game.selected = false;
     game.revealed = false;
     game.draft = "";
@@ -164,11 +165,12 @@ function sendChatReply() {
       game.sent ??= [];
       game.sent[game.round] = matchIndex;
       const branch = chatScenes.find(scene => scene.id === game.sceneId).branches[game.branch];
-      messages.push((game.round === 0 ? branch.incoming : branch.closing).text);
+      const received = game.round === 0 ? branch.incoming : branch.closing;
+      messages.push({ text: received.text, speaker: "male" });
       if (++game.round === 2) game.stage = "summary";
     }
     showChat(game);
-    queuePronunciation(...messages);
+    queueChatAudio(...messages);
     return;
   }
   feedback(game.message);
@@ -194,7 +196,7 @@ function handleChatClick(button) {
   if (view.name !== "chat-game") return;
   const game = view.game;
   if (button.hasAttribute("data-chat-replay")) {
-    playPronunciation(button.closest(".chat-message-line").querySelector("p").textContent);
+    replayChatAudio(button.closest(".chat-message-line").querySelector("p").textContent, button.dataset.chatReplay);
   }
   if (button.dataset.chatBranch !== undefined) {
     game.branch = Number(button.dataset.chatBranch);

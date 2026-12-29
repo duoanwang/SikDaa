@@ -16,7 +16,7 @@ const app = document.querySelector("#app");
 let progress = readProgress();
 let session;
 let view;
-const pendingPronunciations = new Set();
+let activePronunciation;
 window.speechSynthesis?.getVoices();
 
 function readProgress() {
@@ -54,9 +54,12 @@ function updateNav(view) {
 }
 
 function show(markup, focus = "#app", { keepPronunciation = false } = {}) {
-  if (!keepPronunciation) stopPronunciation();
+  if (!keepPronunciation) {
+    stopPronunciation();
+    stopChatAudio();
+  }
   app.innerHTML = markup;
-  if (pendingPronunciations.size) pronunciationStatus("正在播放粤语发音…");
+  if (keepPronunciation) updateChatAudioStatus();
   document.querySelector(focus)?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -116,7 +119,7 @@ function intro(lesson) {
   session = undefined;
   updateNav("home");
   show(`<section class="workspace">
-    <button class="back" type="button" data-go="home">返回课程</button>
+    <button class="back back-icon" type="button" data-go="home" aria-label="返回课程"></button>
     <div class="panel">
       <div class="panel-top"><h2>${lesson.title}</h2><span class="lesson-code">${lesson.label}</span></div>
       <p>${lesson.description}</p>
@@ -153,10 +156,10 @@ function exercise(choose) {
   view = { name: "exercise", choose };
   const { item, lesson, index, ids } = session;
   const title = lesson?.title ?? "错题复习";
-  const returning = lesson ? "home" : "review";
   const inputAttributes = 'id="answer" name="answer" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入字母" aria-describedby="input-help feedback"';
   show(`<section class="workspace">
-    <button class="back" type="button" data-go="${returning}">${lesson ? "返回课程" : "返回复习"}</button>
+    ${lesson ? '<button class="back back-icon" type="button" data-go="home" aria-label="返回课程"></button>'
+      : '<button class="back" type="button" data-go="review">返回复习</button>'}
     <div class="panel">
       <div class="panel-top"><h2>${title}</h2><span class="meta">第 ${index + 1} / ${ids.length} 题</span></div>
       <div class="track" role="progressbar" aria-label="已完成题数" aria-valuemin="0" aria-valuemax="${ids.length}" aria-valuenow="${index}"><span style="width:${index / ids.length * 100}%"></span></div>
@@ -208,17 +211,12 @@ function cantoneseVoice(voices) {
   return cantonese.find(voice => voice.localService) ?? cantonese[0];
 }
 
-function playPronunciation(text) {
-  stopPronunciation();
-  queuePronunciation(text);
-}
-
 function pronunciationStatus(message) {
   const status = document.querySelector("#pronunciation-status");
   if (status) status.textContent = message;
 }
 
-function queuePronunciation(...messages) {
+function playPronunciation(text) {
   const synthesis = window.speechSynthesis;
   if (!synthesis || !window.SpeechSynthesisUtterance) {
     pronunciationStatus("当前浏览器不支持语音播放。");
@@ -231,26 +229,27 @@ function queuePronunciation(...messages) {
     return;
   }
 
+  stopPronunciation();
+  const utterance = new window.SpeechSynthesisUtterance(text);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = 0.9;
+  activePronunciation = utterance;
+  utterance.onend = () => finishPronunciation(utterance, "");
+  utterance.onerror = () => finishPronunciation(utterance, "粤语发音暂时无法播放，请重试。");
   pronunciationStatus("正在播放粤语发音…");
-  for (const text of messages) {
-    const utterance = new window.SpeechSynthesisUtterance(text);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.rate = 0.9;
-    pendingPronunciations.add(utterance);
-    utterance.onend = () => finishPronunciation(utterance, "");
-    utterance.onerror = () => finishPronunciation(utterance, "粤语发音暂时无法播放，请重试。");
-    synthesis.speak(utterance);
-  }
+  synthesis.speak(utterance);
 }
 
 function finishPronunciation(utterance, message) {
-  if (pendingPronunciations.delete(utterance) && !pendingPronunciations.size) pronunciationStatus(message);
+  if (activePronunciation !== utterance) return;
+  activePronunciation = undefined;
+  pronunciationStatus(message);
 }
 
 function stopPronunciation() {
-  if (!pendingPronunciations.size) return;
-  pendingPronunciations.clear();
+  if (!activePronunciation) return;
+  activePronunciation = undefined;
   window.speechSynthesis.cancel();
 }
 
@@ -425,9 +424,9 @@ function revealHint() {
   }
 }
 
-function canRevealAnswer() {
-  return session.hintUsed && session.wrongAttempts >= wrongAttemptsForAnswer
-    && !session.solved && !session.answerRevealed;
+function canRevealAnswer(attempt = session) {
+  return attempt.hintUsed && attempt.wrongAttempts >= wrongAttemptsForAnswer
+    && !attempt.solved && !attempt.answerRevealed;
 }
 
 function revealAnswer() {
@@ -602,11 +601,14 @@ app.addEventListener("toggle", event => {
 app.addEventListener("keydown", event => {
   if (!event.target.matches("textarea#answer, textarea#lab-answer, textarea#chat-answer") || event.key !== "Enter" || event.shiftKey || event.isComposing) return;
   event.preventDefault();
+  if (event.target.id === "lab-answer" && event.repeat) return;
   event.target.form.requestSubmit();
 });
 
 function blockAnswerTransfer(event) {
-  if (event.target.id !== "answer" || !session?.answerRevealed || session.solved) return;
+  const attempt = event.target.id === "answer" ? session
+    : event.target.id === "lab-answer" && view.name === "lab" ? view.practice : undefined;
+  if (!attempt?.answerRevealed || attempt.solved) return;
   event.preventDefault();
   feedback("请对照答案亲手打一遍。");
 }

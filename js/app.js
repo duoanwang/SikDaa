@@ -89,7 +89,6 @@ function renderGroup(group) {
         <h2 id="${group.id}-title">${group.title}</h2>
         <p class="meta">已完成 ${completed} / ${group.lessons.length} 课</p>
       </div>
-      ${group.source ? `<p class="source-note">拼写规则参考 <a href="${group.source}" target="_blank" rel="noopener noreferrer">粤拼网《我只会普通话拼音》</a>。</p>` : ""}
       <div class="lesson-grid">${group.lessons.map(lesson => `
         <button type="button" class="lesson" data-lesson="${lesson.id}">
           <span class="lesson-code">${lesson.label}</span>

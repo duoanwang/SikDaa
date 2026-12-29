@@ -310,9 +310,8 @@ function showSpellingMistakes(indices) {
     return;
   }
   const characters = session.item.text.match(/\p{Script=Han}/gu);
-  const syllables = session.item.answer.split(" ");
   output.innerHTML = "请检查 " + indices.map(index =>
-    `<span lang="yue-Hant">「${characters[index]}」 <code>${syllables[index]}</code></span>`
+    `<span lang="yue-Hant">「${characters[index]}」</span>`
   ).join(" ");
 }
 
@@ -371,6 +370,7 @@ function checkAnswer() {
     saveProgress();
   }
   showSolvedAnswer();
+  playPronunciation(session.item.text);
 }
 
 function showSolvedAnswer() {

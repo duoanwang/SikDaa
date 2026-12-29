@@ -183,4 +183,3 @@ form .actions { margin-top: var(--space-md); justify-content: flex-end; }
 #app:focus { outline: none; }
 .spelling-mistakes { margin-block: var(--space-sm); }
 .spelling-mistakes span { display: inline-block; }
-.spelling-mistakes code { color: var(--color-error); font-weight: 500; }

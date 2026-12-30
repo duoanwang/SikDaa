@@ -31,8 +31,8 @@ button:active:not(:disabled) { text-decoration: underline; text-underline-offset
 .brand-mark { font-family: var(--font-display); font-size: var(--text-lg); }
 .brand-name { font-family: var(--font-display); font-size: var(--text-xl); }
 nav { gap: var(--space-xs); }
-nav button { padding-inline: var(--space-sm); font-size: var(--text-sm); }
-nav button[aria-current="page"], nav button:hover { color: var(--color-accent); text-decoration: underline; text-underline-offset: .24em; }
+nav button { padding-inline: var(--space-sm); border-radius: var(--space-xs); font-size: var(--text-sm); }
+nav button:active:not(:disabled) { text-decoration: none; }
 main { min-height: 72vh; padding-block: var(--space-xl) var(--space-2xl); }
 
 h1, h2 { font-variation-settings: "opsz" var(--display-optical); }
@@ -170,7 +170,7 @@ code { font-family: var(--font-outlier); overflow-wrap: anywhere; }
 .primary { background: var(--color-ink); color: var(--color-paper); }
 .primary:hover { background: var(--color-ink-2); }
 .secondary { background: transparent; color: var(--color-ink); }
-.secondary:hover:not(:disabled), .lesson:hover { background: var(--color-paper-3); }
+.secondary:hover:not(:disabled), .lesson:hover, nav button:hover { background: var(--color-paper-3); }
 .secondary:disabled { color: var(--color-muted); border-color: var(--color-rule-2); }
 
 .scene-context { margin-bottom: var(--space-sm); color: var(--color-muted); }
@@ -208,6 +208,7 @@ form .actions { margin-top: var(--space-md); justify-content: flex-end; }
 @media (max-width: 48rem) {
   main { padding-top: var(--space-lg); }
   .hero { grid-template-columns: minmax(0, 1fr); padding-block: var(--space-md) var(--space-lg); }
+  .hero .type-specimen { grid-row: 1; }
   .hero h1 { font-size: var(--text-3xl); }
   .lesson-grid { gap: var(--space-sm) var(--gap-columns); }
 }
@@ -327,6 +328,6 @@ form .actions { margin-top: var(--space-md); justify-content: flex-end; }
 
 @media (max-width: 34rem) {
   .bar { flex-wrap: wrap; gap: 0; }
-  nav { flex-basis: 100%; flex-wrap: wrap; gap: var(--space-2xs); }
+  nav { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2xs); }
   nav button { padding-inline: var(--space-xs); }
 }

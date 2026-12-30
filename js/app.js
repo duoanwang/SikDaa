@@ -39,18 +39,13 @@ function saveProgress() {
   } catch {
     // The current tab can still continue if browser storage is unavailable.
   }
-  updateNav();
 }
 
 function updateNav(view) {
-  if (view) {
-    for (const button of document.querySelectorAll("nav [data-go]")) {
-      if (button.dataset.go === view) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    }
+  for (const button of document.querySelectorAll("nav [data-go]")) {
+    if (button.dataset.go === view) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   }
-  document.querySelector("#review-nav").textContent =
-    progress.review.length ? "复习 " + progress.review.length : "复习";
 }
 
 function show(markup, focus = "#app", { keepPronunciation = false } = {}) {
@@ -90,17 +85,22 @@ function home() {
 
 function renderGroup(group) {
   const completed = group.lessons.filter(lesson => progress.completed.includes(lesson.id)).length;
-  return `<section aria-labelledby="${group.id}-title">
+  return `<section class="lesson-group" aria-labelledby="${group.id}-title">
       <div class="section-head">
         <h2 id="${group.id}-title">${group.title}</h2>
         <p class="meta">已完成 ${completed} / ${group.lessons.length} 课</p>
       </div>
-      <div class="lesson-grid">${group.lessons.map(lesson => `
-        <button type="button" class="lesson" data-lesson="${lesson.id}">
-          <span class="lesson-code">${lesson.label}</span>
-          <span class="lesson-copy"><span class="lesson-title">${lesson.title}</span><span class="lesson-description">${lesson.description}</span></span>
-          <div class="lesson-foot"><span>${lesson.items.length} 道练习</span><strong>${progress.completed.includes(lesson.id) ? "已完成，可重练" : "开始"}</strong></div>
-        </button>`).join("")}</div>
+      <ul class="lesson-grid">${group.lessons.map(lesson => `
+        <li>
+          <button type="button" class="lesson" data-lesson="${lesson.id}" aria-labelledby="course-${lesson.id}-title" aria-describedby="course-${lesson.id}-description course-${lesson.id}-details">
+            <span class="lesson-title" id="course-${lesson.id}-title">${lesson.title}</span>
+            <span class="lesson-description" id="course-${lesson.id}-description">${lesson.description}</span>
+            <span class="lesson-foot" id="course-${lesson.id}-details">
+              <span class="lesson-code">${lesson.label}</span><span>${lesson.items.length} 道练习</span>
+              ${progress.completed.includes(lesson.id) ? '<strong>已完成，可重练</strong>' : ""}
+            </span>
+          </button>
+        </li>`).join("")}</ul>
     </section>`;
 }
 
@@ -118,12 +118,17 @@ function intro(lesson) {
   view = { name: "intro", lessonId: lesson.id };
   session = undefined;
   updateNav("home");
-  show(`<section class="workspace">
-    <button class="back back-icon" type="button" data-go="home" aria-label="返回课程"></button>
-    <div class="panel">
-      <div class="panel-top"><h2>${lesson.title}</h2><span class="lesson-code">${lesson.label}</span></div>
+  show(`<section class="workspace open-workspace" aria-labelledby="lesson-title">
+    <header class="workspace-header">
+      <div class="workspace-heading">
+        <button class="back back-icon" type="button" data-go="home" aria-label="返回课程"></button>
+        <h1 id="lesson-title">${lesson.title}</h1>
+      </div>
+      <span class="lesson-code">${lesson.label}</span>
+    </header>
+    <div class="lesson-rules">
       <p>${lesson.description}</p>
-      <h3 class="rules-title">先学规则</h3>
+      <h2 class="rules-title">先学规则</h2>
       ${renderRules(lesson)}
       <button class="primary" type="button" data-start="${lesson.id}">开始练习</button>
     </div></section>`);
@@ -157,48 +162,51 @@ function exercise(choose) {
   const { item, lesson, index, ids } = session;
   const title = lesson?.title ?? "错题复习";
   const inputAttributes = 'id="answer" name="answer" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入字母" aria-describedby="input-help feedback"';
-  show(`<section class="workspace">
-    ${lesson ? '<button class="back back-icon" type="button" data-go="home" aria-label="返回课程"></button>'
-      : '<button class="back" type="button" data-go="review">返回复习</button>'}
-    <div class="panel">
-      <div class="panel-top"><h2>${title}</h2><span class="meta">第 ${index + 1} / ${ids.length} 题</span></div>
-      <div class="track" role="progressbar" aria-label="已完成题数" aria-valuemin="0" aria-valuemax="${ids.length}" aria-valuenow="${index}"><span style="width:${index / ids.length * 100}%"></span></div>
-      ${item.context ? `<p class="scene-context"><strong>场景</strong> ${item.context}</p>` : ""}
-      <div class="prompt${item.context ? " prompt-scene" : ""}">
-        <p class="meta">${choose ? "普通话" : item.choices ? "粤语口语" : "粤语"}</p>
-        <div class="prompt-heading">
-          <h3 lang="${choose ? "zh-Hans" : "yue-Hant"}">${choose ? item.meaning : item.text}</h3>
-          ${choose ? "" : `<button class="secondary pronunciation" type="button" id="play-pronunciation">听粤语发音</button>`}
-        </div>
-        ${choose ? "" : '<p class="muted">' + item.meaning + '</p>'}
-        ${choose ? "" : '<p class="meta pronunciation-status" id="pronunciation-status" role="status"></p>'}
-        ${item.source ? `<a class="excerpt-source" href="${item.source}" target="_blank" rel="noopener noreferrer">查看文字出处</a>` : ""}
+  show(`<section class="workspace open-workspace exercise" aria-labelledby="exercise-title">
+    <header class="workspace-header">
+      <div class="workspace-heading">
+        ${lesson ? '<button class="back back-icon" type="button" data-go="home" aria-label="返回课程"></button>'
+          : '<button class="back back-icon" type="button" data-go="review" aria-label="返回复习"></button>'}
+        <h1 id="exercise-title">${title}</h1>
       </div>
-      ${choose ? `<p>这句话用粤语口语怎么说？</p><div class="choices">${item.choices.map((choice, i) =>
-        '<button class="secondary" type="button" data-choice="' + i + '" lang="yue-Hant">' + choice + '</button>').join("")}</div>`
-        : `<form id="typing-form" novalidate>
-          <label for="answer">输入粤拼</label>
-          ${item.context ? `<textarea ${inputAttributes} rows="2"></textarea>` : `<input ${inputAttributes} type="text">`}
-          <p id="input-help" class="meta">${item.context
-            ? "可以分段打。空格和标点可省略，按 Enter 检查答案。"
-            : "只打字母就行。音节之间可以留空格，也可以连着打。"}</p>
-          <p id="spelling-mistakes" class="spelling-mistakes" role="status" hidden></p>
-          <div id="hint-text" class="hint" hidden></div>
-          <div id="answer-guide" class="hint" hidden>
-            <p>照着下面的粤拼打对一遍，就可以继续。</p>
-            <code id="shown-answer"></code>
-          </div>
-          <div class="actions"><button type="button" class="secondary" id="hint-button" aria-expanded="false" aria-controls="hint-text">提示</button>
-          <button type="button" class="secondary" id="reveal-answer" aria-controls="answer-guide" hidden>查看答案</button>
-          <button type="button" class="secondary" id="lesson-results" hidden>查看本课结果</button>
-          <button type="submit" class="primary" id="submit-answer">检查答案</button></div>
-        </form>`}
-      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
-      ${lesson ? `<details class="rule-review">
-        <summary>回看本课规则</summary>
-        ${renderRules(lesson)}
-      </details>` : ""}
-    </div></section>`, choose ? "#app" : "#answer");
+      <span class="meta">第 ${index + 1} / ${ids.length} 题</span>
+    </header>
+    <div class="track" role="progressbar" aria-label="已完成题数" aria-valuemin="0" aria-valuemax="${ids.length}" aria-valuenow="${index}"><span style="width:${index / ids.length * 100}%"></span></div>
+    <div class="workspace-prompt exercise-prompt">
+      ${item.context ? `<p class="scene-context"><strong>场景</strong> ${item.context}</p>` : ""}
+      <p class="meta">${choose ? "普通话" : item.choices ? "粤语口语" : "粤语"}</p>
+      <h2${item.context ? ' class="sentence-prompt"' : ""} lang="${choose ? "zh-Hans" : "yue-Hant"}">${choose ? item.meaning : item.text}</h2>
+      ${choose ? "" : '<p class="muted">' + item.meaning + '</p>'}
+      ${choose ? "" : `<div class="exercise-tools">
+        <button class="secondary pronunciation" type="button" id="play-pronunciation">听粤语发音</button>
+      </div>`}
+      ${choose ? "" : '<p class="meta pronunciation-status" id="pronunciation-status" role="status"></p>'}
+    </div>
+    ${choose ? `<p>这句话用粤语口语怎么说？</p><div class="choices">${item.choices.map((choice, i) =>
+      '<button class="secondary" type="button" data-choice="' + i + '" lang="yue-Hant">' + choice + '</button>').join("")}</div>`
+      : `<form id="typing-form" novalidate>
+        <label for="answer">输入粤拼</label>
+        ${item.context ? `<textarea ${inputAttributes} rows="2"></textarea>` : `<input ${inputAttributes} type="text">`}
+        <p id="input-help" class="meta">${item.context
+          ? "可以分段打。空格和标点可省略，按 Enter 检查答案。"
+          : "只打字母就行。音节之间可以留空格，也可以连着打。"}</p>
+        <p id="spelling-mistakes" class="spelling-mistakes" role="status" hidden></p>
+        <div id="hint-text" class="hint" hidden></div>
+        <div id="answer-guide" class="hint" hidden>
+          <p>照着下面的粤拼打对一遍，就可以继续。</p>
+          <code id="shown-answer"></code>
+        </div>
+        <div class="actions"><button type="button" class="secondary" id="hint-button" aria-expanded="false" aria-controls="hint-text">提示</button>
+        <button type="button" class="secondary" id="reveal-answer" aria-controls="answer-guide" hidden>查看答案</button>
+        <button type="button" class="secondary" id="lesson-results" hidden>查看本课结果</button>
+        <button type="submit" class="primary" id="submit-answer">检查答案</button></div>
+      </form>`}
+    <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+    ${lesson ? `<details class="rule-review">
+      <summary>回看本课规则</summary>
+      ${renderRules(lesson)}
+    </details>` : ""}
+  </section>`, choose ? "#app" : "#answer");
 }
 
 function cantoneseVoice(voices) {
@@ -456,35 +464,39 @@ function finish() {
   view = { name: "finish" };
   const { lesson, ids, cleanCount } = session;
   const next = followingLesson(lesson);
-  show(`<section class="workspace"><div class="panel summary">
-    <h2>${lesson ? "本课完成！" : "复习完成！"}</h2>
+  show(`<section class="workspace open-workspace summary" aria-labelledby="summary-title">
+    <header class="workspace-header"><h1 id="summary-title">${lesson ? "本课完成！" : "复习完成！"}</h1></header>
     <p>完成 ${ids.length} 题，其中 ${cleanCount} 题一次答对且没有用提示。</p>
     <p class="muted">${progress.review.length ? "还有 " + progress.review.length + " 题待复习。" : "目前没有待复习的题目。"}</p>
     <div class="actions">
       <button class="secondary" type="button" data-go="home">返回课程</button>
       ${next ? '<button class="primary" type="button" data-lesson="' + next.id + '">下一课</button>'
         : progress.review.length ? '<button class="primary" type="button" data-go="review">去复习</button>' : ""}
-    </div></div></section>`);
+    </div></section>`);
 }
 
 function review() {
   view = { name: "review" };
   session = undefined;
   updateNav("review");
-  show(`<section class="workspace"><div class="panel summary">
-    <h2>错题复习</h2>
+  show(`<section class="workspace open-workspace summary" aria-labelledby="review-title">
+    <header class="workspace-header"><h1 id="review-title">错题复习</h1></header>
     ${progress.review.length ? `
       <p>答错或看过提示的题会收在这里。下次自己一次答对，就可以把它从列表里划掉。</p>
       <ul class="review-list">${progress.review.map(id => {
         const item = allItems.get(id);
-        return "<li>" + (item.choices ? item.meaning : item.text + " · " + item.meaning) + "</li>";
+        return item.choices ? `<li><p>${item.meaning}</p></li>` : `<li>
+          <p lang="yue-Hant">${item.text}</p>
+          <p class="meta">${item.meaning}</p>
+        </li>`;
       }).join("")}</ul>
       <div><button class="primary" type="button" data-start="review">复习 ${progress.review.length} 题</button></div>`
       : `<p>目前没有待复习的题目。</p><div><button class="primary" type="button" data-go="home">查看课程</button></div>`}
-  </div></section>`);
+  </section>`);
 }
 
 function saveView() {
+  if (view.name === "lab") saveLabPractice(view.practice);
   try {
     const snapshot = { ...view };
     if (session) {
@@ -517,7 +529,8 @@ function restoreView() {
       return true;
     }
     if (snapshot.name === "lab") {
-      typingLab(snapshot.practice);
+      typingLab(readLabPractice(snapshot.practice));
+      saveView();
       return true;
     }
     if (snapshot.name === "chat-home") {

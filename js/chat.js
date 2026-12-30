@@ -11,15 +11,13 @@ function chatHome(mode = "guided", focus) {
   view = { name: "chat-home", mode };
   session = undefined;
   updateNav("chat");
-  show(`<section class="workspace chat" aria-labelledby="chat-title">
-    <div class="panel">
-      <div class="panel-top"><h1 id="chat-title">模拟聊天</h1>${chatModes(mode)}</div>
-      <p>${mode === "challenge" ? "根据普通话回复意图直接打粤拼，卡住时可以显示粤语汉字。" : "选一个场景，先选粤语回复，再用粤拼发出消息。"}</p>
-      <div class="chat-scenes">${chatScenes.map(scene => `
-        <button class="secondary" type="button" data-chat-scene="${scene.id}">
-          <strong>${scene.title}</strong><span>${scene.description}</span>
-        </button>`).join("")}</div>
-    </div>
+  show(`<section class="workspace open-workspace chat" aria-labelledby="chat-title">
+    <header class="workspace-header"><h1 id="chat-title">模拟聊天</h1>${chatModes(mode)}</header>
+    <p>${mode === "challenge" ? "根据普通话回复意图直接打粤拼，卡住时可以显示粤语汉字。" : "选一个场景，先选粤语回复，再用粤拼发出消息。"}</p>
+    <div class="chat-scenes">${chatScenes.map(scene => `
+      <button class="secondary" type="button" data-chat-scene="${scene.id}">
+        <strong>${scene.title}</strong><span>${scene.description}</span>
+      </button>`).join("")}</div>
   </section>`, focus);
 }
 
@@ -75,28 +73,28 @@ function showChat(game, focus = "#chat-task") {
   view = { name: "chat-game", game };
   session = undefined;
   updateNav("chat");
-  show(`<section class="workspace chat" aria-labelledby="chat-title">
-    <button class="back back-icon" type="button" data-chat-home aria-label="返回聊天场景"></button>
-    <div class="panel">
-      <div class="panel-top">
+  show(`<section class="workspace open-workspace chat" aria-labelledby="chat-title">
+    <header class="workspace-header">
+      <div class="workspace-heading">
+        <button class="back back-icon" type="button" data-chat-home aria-label="返回聊天场景"></button>
         <h1 id="chat-title">${scene.title}</h1>
-        ${chatModes(game.mode)}
       </div>
-      ${inChat || game.stage === "summary" ? chatThread(scene, branch, game) : ""}
-      <div class="chat-task">
-        ${inChat ? `<p class="meta">第 ${game.round + 1} / 2 轮</p>` : ""}
-        ${game.stage === "transfer" ? `<p class="meta">换个情境</p><p>${scene.transferContext}</p>` : ""}
-        ${item ? chatExercise(item, game) : inChat ? `
-          <h2 id="chat-task" tabindex="-1">你想怎么回复？</h2>
-          <div class="choices">${scene.branches.map(({ first }, index) => `
-            <button class="secondary" type="button" data-chat-branch="${index}">${first.meaning}</button>`).join("")}</div>` : `
-          <h2 id="chat-task" tabindex="-1">${game.stage === "summary" ? "对话完成" : "换情境练习完成"}</h2>
-          ${completedReply ? `<div class="chat-bubble chat-sent chat-transfer-answer">${chatMessageLine(completedReply.text, "female")}<code>${completedReply.answer}</code></div>` : ""}
-          <p>${scene.takeaway}</p>
-          <div class="actions">${game.stage === "summary" ? '<button class="primary" type="button" data-chat-transfer>换个情境练一练</button>' : '<button class="primary" type="button" data-chat-home>选一个场景</button>'}</div>`}
-      </div>
-      <p class="meta pronunciation-status" id="pronunciation-status" role="status"></p>
+      ${chatModes(game.mode)}
+    </header>
+    ${inChat || game.stage === "summary" ? chatThread(scene, branch, game) : ""}
+    <div class="workspace-prompt chat-task">
+      ${inChat ? `<p class="meta">第 ${game.round + 1} / 2 轮</p>` : ""}
+      ${game.stage === "transfer" ? `<p class="meta">换个情境</p><p>${scene.transferContext}</p>` : ""}
+      ${item ? chatExercise(item, game) : inChat ? `
+        <h2 id="chat-task" tabindex="-1">你想怎么回复？</h2>
+        <div class="choices">${scene.branches.map(({ first }, index) => `
+          <button class="secondary" type="button" data-chat-branch="${index}">${first.meaning}</button>`).join("")}</div>` : `
+        <h2 id="chat-task" tabindex="-1">${game.stage === "summary" ? "对话完成" : "换情境练习完成"}</h2>
+        ${completedReply ? `<div class="chat-bubble chat-sent chat-transfer-answer">${chatMessageLine(completedReply.text, "female")}<code>${completedReply.answer}</code></div>` : ""}
+        <p>${scene.takeaway}</p>
+        <div class="actions">${game.stage === "summary" ? '<button class="primary" type="button" data-chat-transfer>换个情境练一练</button>' : '<button class="primary" type="button" data-chat-home>选一个场景</button>'}</div>`}
     </div>
+    <p class="meta pronunciation-status" id="pronunciation-status" role="status"></p>
   </section>`, focus, { keepPronunciation });
   if (item && (game.selected || game.mode === "challenge")) {
     const input = document.querySelector("#chat-answer");

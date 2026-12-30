@@ -1,6 +1,31 @@
 "use strict";
 
-function typingLab(practice = { exampleIndex: 0, draft: "" }, focus = "#lab-title", { startAudio = false } = {}) {
+const labStorageKey = "sikdaa-lab-v1";
+let lastLabPractice;
+
+function readLabPractice(fallback = { exampleIndex: 0, draft: "" }) {
+  if (lastLabPractice) return lastLabPractice;
+  try {
+    const stored = JSON.parse(localStorage.getItem(labStorageKey));
+    if (Number.isInteger(stored?.exampleIndex) && labExamples[stored.exampleIndex] && typeof stored.draft === "string") {
+      return stored;
+    }
+  } catch {
+    // Older sessions and browsers with storage disabled can still open the lab.
+  }
+  return fallback;
+}
+
+function saveLabPractice(practice) {
+  lastLabPractice = practice;
+  try {
+    localStorage.setItem(labStorageKey, JSON.stringify(practice));
+  } catch {
+    // Keep the current practice available while navigating within this tab.
+  }
+}
+
+function typingLab(practice = readLabPractice(), focus = "#lab-title", { startAudio = false } = {}) {
   if (!labExamples[practice.exampleIndex]) {
     practice = { ...practice, exampleIndex: 0, draft: practice.custom ? practice.draft : "", solved: false };
   }
@@ -9,55 +34,51 @@ function typingLab(practice = { exampleIndex: 0, draft: "" }, focus = "#lab-titl
   view = { name: "lab", practice };
   session = undefined;
   updateNav("lab");
-  show(`<section class="workspace lab" aria-labelledby="lab-title">
-    <div class="panel">
-      <div class="panel-top">
-        <h1 id="lab-title" tabindex="-1">打字实验室</h1>
-        <div class="practice-modes" role="group" aria-label="练习模式">
-          <button type="button" class="secondary" data-lab-mode="reading" aria-pressed="${!dictation}">看字练习</button>
-          <button type="button" class="secondary" data-lab-mode="dictation" aria-pressed="${dictation}">听写模式</button>
-        </div>
+  show(`<section class="workspace open-workspace lab" aria-labelledby="lab-title">
+    <header class="workspace-header">
+      <h1 id="lab-title" tabindex="-1">打字实验室</h1>
+      <div class="practice-modes" role="group" aria-label="练习模式">
+        <button type="button" class="secondary" data-lab-mode="reading" aria-pressed="${!dictation}">看字练习</button>
+        <button type="button" class="secondary" data-lab-mode="dictation" aria-pressed="${dictation}">听写模式</button>
       </div>
-      <div class="prompt lab-prompt">
-        <div class="prompt-heading">
-          <h2 id="lab-text" lang="yue-Hant"></h2>
-          <div class="lab-prompt-actions">
-            <button type="button" class="secondary pronunciation" id="lab-next">换一道例题</button>
-            <button type="button" class="secondary pronunciation" id="lab-play">${dictation ? "重听" : "听粤语发音"}</button>
-          </div>
-        </div>
-        <p class="meta pronunciation-status" id="pronunciation-status" role="status"></p>
+    </header>
+    <div class="workspace-prompt lab-prompt">
+      <h2 id="lab-text" lang="yue-Hant"></h2>
+      <div class="lab-prompt-actions">
+        <button type="button" class="secondary pronunciation" id="lab-next">换一道例题</button>
+        <button type="button" class="secondary pronunciation" id="lab-play">${dictation ? "重听" : "听粤语发音"}</button>
       </div>
-      <form id="lab-practice">
-        <label for="lab-answer">输入粤拼</label>
-        <textarea id="lab-answer" rows="2" maxlength="640" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="lab-help feedback"></textarea>
-        <p id="lab-help" class="meta">可省略空格和标点，按 Enter 检查。</p>
-        <p id="feedback" class="feedback" role="status"></p>
-        <p id="lab-hint-text" class="hint" hidden>${dictation ? "点「重听」，分段听，再检查提示里对应位置的音节。" : "从标出的汉字开始检查。可以先用空格把每个音节分开。"}</p>
-        <div id="lab-answer-guide" class="hint" hidden>
-          <p>照着下面的粤拼打对一遍，就可以继续。</p>
-          <code id="lab-shown-answer"></code>
-        </div>
-        <div class="actions">
-          <button type="button" class="secondary" id="lab-hint" aria-expanded="false" aria-controls="lab-hint-text">提示</button>
-          <button type="button" class="secondary" id="lab-reveal" aria-controls="lab-answer-guide" hidden>查看答案</button>
-          <button type="reset" class="secondary">重练本题</button>
-          <button type="submit" class="primary">检查答案</button>
-        </div>
-      </form>
-      <details class="lab-details" id="lab-custom">
-        <summary>练自己的句子</summary>
-        <form id="lab-custom-form">
-          <label for="lab-custom-text">粤语句子</label>
-          <input id="lab-custom-text" maxlength="80" required>
-          <label for="lab-custom-answer">设定答案（粤拼）</label>
-          <input id="lab-custom-answer" maxlength="640" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="lab-custom-help" required>
-          <p id="lab-custom-help" class="meta">每个汉字填一个不带声调数字的音节，用空格分开。</p>
-          <p id="lab-custom-error" class="feedback" role="status"></p>
-          <div class="actions"><button type="submit" class="secondary">练这句话</button></div>
-        </form>
-      </details>
+      <p class="meta pronunciation-status" id="pronunciation-status" role="status"></p>
     </div>
+    <form id="lab-practice">
+      <label for="lab-answer">输入粤拼</label>
+      <textarea id="lab-answer" rows="2" maxlength="640" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="lab-help feedback"></textarea>
+      <p id="lab-help" class="meta">可省略空格和标点，按 Enter 检查。</p>
+      <p id="feedback" class="feedback" role="status"></p>
+      <p id="lab-hint-text" class="hint" hidden>${dictation ? "点「重听」，分段听，再检查提示里对应位置的音节。" : "从标出的汉字开始检查。可以先用空格把每个音节分开。"}</p>
+      <div id="lab-answer-guide" class="hint" hidden>
+        <p>照着下面的粤拼打对一遍，就可以继续。</p>
+        <code id="lab-shown-answer"></code>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="lab-hint" aria-expanded="false" aria-controls="lab-hint-text">提示</button>
+        <button type="button" class="secondary" id="lab-reveal" aria-controls="lab-answer-guide" hidden>查看答案</button>
+        <button type="reset" class="secondary">重练本题</button>
+        <button type="submit" class="primary">检查答案</button>
+      </div>
+    </form>
+    <details class="lab-details" id="lab-custom">
+      <summary>练自己的句子</summary>
+      <form id="lab-custom-form">
+        <label for="lab-custom-text">粤语句子</label>
+        <input id="lab-custom-text" maxlength="80" required>
+        <label for="lab-custom-answer">设定答案（粤拼）</label>
+        <input id="lab-custom-answer" maxlength="640" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="lab-custom-help" required>
+        <p id="lab-custom-help" class="meta">每个汉字填一个不带声调数字的音节，用空格分开。</p>
+        <p id="lab-custom-error" class="feedback" role="status"></p>
+        <div class="actions"><button type="submit" class="secondary">练这句话</button></div>
+      </form>
+    </details>
   </section>`, focus);
 
   const text = document.querySelector("#lab-text");
@@ -83,6 +104,7 @@ function typingLab(practice = { exampleIndex: 0, draft: "" }, focus = "#lab-titl
   function showAnswerState() {
     const conceal = dictation && !practice.solved;
     text.textContent = conceal ? "听音写粤拼" : item.text;
+    text.lang = conceal ? "zh-Hans" : "yue-Hant";
     input.readOnly = Boolean(practice.solved);
     help.textContent = practice.solved ? "再按 Enter，换下一道例题。" : "可省略空格和标点，按 Enter 检查。";
     feedback(practice.solved ? "打对了！" : "", Boolean(practice.solved));
